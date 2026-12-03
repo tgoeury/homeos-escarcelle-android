@@ -4,6 +4,8 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Android 17+ : joindre le serveur du réseau local (192.168.x.x). -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Photo d'un ticket par l'appareil photo du système (intent) : aucune permission caméra. -->
     <uses-feature android:name="android.hardware.camera" android:required="false" />

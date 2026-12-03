@@ -60,6 +60,7 @@ import io.github.tgoeury.escarcelle.ui.components.NCard
 import io.github.tgoeury.escarcelle.ui.components.PhIcon
 import io.github.tgoeury.escarcelle.ui.components.SecondaryButton
 import io.github.tgoeury.escarcelle.ui.lookupsFlow
+import io.github.tgoeury.escarcelle.ui.rememberLocalNetworkAccess
 import io.github.tgoeury.escarcelle.ui.theme.LocalPalette
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -80,7 +81,7 @@ data class PairLink(val url: String, val code: String) {
     }
 }
 
-enum class PairError { UNREACHABLE, BAD_CODE, INCOMPATIBLE }
+enum class PairError { UNREACHABLE, BAD_CODE, INCOMPATIBLE, LOCAL_NETWORK }
 
 class OnboardingViewModel(private val c: AppContainer) : ViewModel() {
     val lookups: StateFlow<Lookups> = lookupsFlow(c).stateIn(viewModelScope, SharingStarted.Eagerly, Lookups())
@@ -139,7 +140,9 @@ fun OnboardingScreen(link: PairLink?) {
     val step by vm.step.collectAsState()
     val lookups by vm.lookups.collectAsState()
     val p = LocalPalette.current
-    LaunchedEffect(link) { if (link != null && step == 0) vm.pair(link.url, link.code) }
+    // Android 17+ : sans accès au réseau local, le serveur de la maison est injoignable.
+    val withLocalNetwork = rememberLocalNetworkAccess { vm.error.value = PairError.LOCAL_NETWORK }
+    LaunchedEffect(link) { if (link != null && step == 0) withLocalNetwork { vm.pair(link.url, link.code) } }
 
     Column(
         Modifier.fillMaxSize().background(p.bg).systemBarsPadding().imePadding().verticalScroll(rememberScrollState())
@@ -152,7 +155,7 @@ fun OnboardingScreen(link: PairLink?) {
             }
         }
         when (step) {
-            0 -> ConnectStep(vm)
+            0 -> ConnectStep(vm, withLocalNetwork)
             1 -> WhoStep(vm, lookups)
             else -> SplitStep(vm, lookups)
         }
@@ -160,7 +163,7 @@ fun OnboardingScreen(link: PairLink?) {
 }
 
 @Composable
-private fun ConnectStep(vm: OnboardingViewModel) {
+private fun ConnectStep(vm: OnboardingViewModel, withLocalNetwork: (() -> Unit) -> Unit) {
     val p = LocalPalette.current
     val busy by vm.busy.collectAsState()
     val error by vm.error.collectAsState()
@@ -184,7 +187,7 @@ private fun ConnectStep(vm: OnboardingViewModel) {
                     PairLink.parse(barcode.rawValue)?.let { link ->
                         url = link.url
                         code = link.code
-                        vm.pair(link.url, link.code)
+                        withLocalNetwork { vm.pair(link.url, link.code) }
                     }
                 }
             },
@@ -208,6 +211,7 @@ private fun ConnectStep(vm: OnboardingViewModel) {
                         PairError.UNREACHABLE -> R.string.onb_error_unreachable
                         PairError.BAD_CODE -> R.string.onb_error_code
                         PairError.INCOMPATIBLE -> R.string.onb_error_incompatible
+                        PairError.LOCAL_NETWORK -> R.string.onb_error_local_network
                     },
                 ),
                 color = p.accentHigh, style = MaterialTheme.typography.bodyMedium,
@@ -221,7 +225,7 @@ private fun ConnectStep(vm: OnboardingViewModel) {
         }
         AccentButton(
             stringResource(R.string.onb_connect), enabled = !busy && url.isNotBlank() && code.length == 6,
-            modifier = Modifier.fillMaxWidth(), onClick = { vm.pair(url, code) },
+            modifier = Modifier.fillMaxWidth(), onClick = { withLocalNetwork { vm.pair(url, code) } },
         )
         Muted(stringResource(R.string.onb_connect_hint), size = 12)
     }

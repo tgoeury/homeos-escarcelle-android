@@ -189,6 +189,7 @@
     <string name="onb_connecting">Connexion et récupération des données…</string>
     <string name="onb_error_code">Code invalide, expiré ou déjà utilisé. Générez-en un nouveau sur le dashboard.</string>
     <string name="onb_error_incompatible">Ce serveur utilise une autre version de l’API : mettez à jour l’app ou le serveur.</string>
+    <string name="onb_error_local_network">Escarcelle a besoin de l’accès aux appareils du réseau local pour joindre le serveur de la maison. Autorisez « Appareils à proximité » dans les réglages Android de l’app, puis réessayez.</string>
     <string name="onb_error_unreachable">Serveur injoignable. Êtes-vous sur le réseau de la maison ?</string>
     <string name="onb_not_listed">Je ne suis pas dans la liste</string>
     <string name="onb_or_manual">Ou saisissez l’adresse et le code affichés par le dashboard (Appairer un téléphone) :</string>

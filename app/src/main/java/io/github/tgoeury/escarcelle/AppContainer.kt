@@ -2,6 +2,7 @@ package io.github.tgoeury.escarcelle
 
 import android.content.Context
 import android.os.Build
+import android.util.Log
 import io.github.tgoeury.escarcelle.data.Repository
 import io.github.tgoeury.escarcelle.data.local.AppDatabase
 import io.github.tgoeury.escarcelle.data.prefs.Prefs
@@ -58,6 +59,7 @@ class AppContainer(private val context: Context) {
         val health = try {
             api.health()
         } catch (e: Exception) {
+            Log.w("Escarcelle", "appairage : ${ApiFactory.normalize(url)} injoignable", e)
             return PairResult.Unreachable
         }
         if (health.apiVersion != SUPPORTED_API_VERSION) return PairResult.Incompatible(health.apiVersion)

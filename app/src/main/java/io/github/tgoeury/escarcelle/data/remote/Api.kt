@@ -188,10 +188,21 @@ object ApiFactory {
             .create(EscarcelleApi::class.java)
     }
 
-    /** « 192.168.1.19:8100 » → « http://192.168.1.19:8100/ ». */
+    /** Port du serveur Escarcelle quand l'adresse saisie n'en donne pas. */
+    const val DEFAULT_PORT = 8100
+
+    /**
+     * « 192.168.1.19:8100 » → « http://192.168.1.19:8100/ » ; « 192.168.1.19 » → « http://192.168.1.19:8100/ ».
+     * Une adresse avec son schéma (« https://escarcelle.maison ») est gardée telle quelle :
+     * derrière un reverse proxy, le port par défaut du schéma est le bon.
+     */
     fun normalize(url: String): String {
         var u = url.trim()
-        if (!u.startsWith("http://") && !u.startsWith("https://")) u = "http://$u"
+        if (!u.startsWith("http://") && !u.startsWith("https://")) {
+            val host = u.substringBefore('/')
+            if (':' !in host) u = host + ":" + DEFAULT_PORT + u.removePrefix(host)
+            u = "http://$u"
+        }
         return if (u.endsWith("/")) u else "$u/"
     }
 }

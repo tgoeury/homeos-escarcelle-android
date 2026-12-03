@@ -8,15 +8,19 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.lifecycleScope
 import io.github.tgoeury.escarcelle.ui.MainScreen
 import io.github.tgoeury.escarcelle.ui.onboarding.OnboardingScreen
 import io.github.tgoeury.escarcelle.ui.onboarding.PairLink
+import io.github.tgoeury.escarcelle.ui.rememberLocalNetworkAccess
 import io.github.tgoeury.escarcelle.ui.theme.EscarcelleTheme
 import io.github.tgoeury.escarcelle.ui.theme.LocalPalette
+import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
     private val pairLink = mutableStateOf<PairLink?>(null)
@@ -34,7 +38,13 @@ class MainActivity : AppCompatActivity() {
                     when {
                         current == null -> Unit // préférences en cours de lecture (quelques ms)
                         !current.paired || !current.onboarded || current.personId == null -> OnboardingScreen(pairLink.value)
-                        else -> MainScreen()
+                        else -> {
+                            // Appairé avant Android 17, ou permission retirée depuis : la redemander,
+                            // sinon la synchronisation échoue sans explication.
+                            val withLocalNetwork = rememberLocalNetworkAccess()
+                            LaunchedEffect(Unit) { withLocalNetwork { lifecycleScope.launch { container.syncNow() } } }
+                            MainScreen()
+                        }
                     }
                 }
             }
