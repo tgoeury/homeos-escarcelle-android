@@ -1,0 +1,67 @@
+name: Android
+
+# Teste et construit l'application Escarcelle.
+#
+#   push / pull request    → tests unitaires (dont les vecteurs partagés avec le serveur),
+#                            lint, APK de debug en artefact
+#   tag v*                 → en plus, APK release signé publié dans la release GitHub, si le
+#                            dépôt fournit un keystore (secrets ESC_KEYSTORE_*, voir README)
+
+on:
+  push:
+    branches: [main, master]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Tests unitaires, lint et APK de debug
+        run: ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rapports
+          path: |
+            app/build/reports/tests/
+            app/build/reports/lint-results-debug.html
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: escarcelle-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
+
+      - name: APK release signé
+        if: startsWith(github.ref, 'refs/tags/v') && env.ESC_KEYSTORE_BASE64 != ''
+        env:
+          ESC_KEYSTORE_BASE64: ${{ secrets.ESC_KEYSTORE_BASE64 }}
+          ESC_KEYSTORE_PASSWORD: ${{ secrets.ESC_KEYSTORE_PASSWORD }}
+          ESC_KEY_ALIAS: ${{ secrets.ESC_KEY_ALIAS }}
+          ESC_KEY_PASSWORD: ${{ secrets.ESC_KEY_PASSWORD }}
+        run: |
+          echo "$ESC_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          ESC_KEYSTORE_FILE="$RUNNER_TEMP/release.jks" ./gradlew --no-daemon assembleRelease
+          mv app/build/outputs/apk/release/app-release.apk "escarcelle-${GITHUB_REF_NAME}.apk"
+
+      - uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/v') && hashFiles('escarcelle-*.apk') != ''
+        with:
+          files: escarcelle-*.apk

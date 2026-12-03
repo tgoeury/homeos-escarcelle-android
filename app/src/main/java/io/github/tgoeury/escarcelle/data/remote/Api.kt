@@ -1,0 +1,197 @@
+package io.github.tgoeury.escarcelle.data.remote
+
+import io.github.tgoeury.escarcelle.data.model.WireJson
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.OkHttpClient
+import okhttp3.RequestBody
+import okhttp3.ResponseBody
+import retrofit2.Retrofit
+import retrofit2.converter.kotlinx.serialization.asConverterFactory
+import retrofit2.http.Body
+import retrofit2.http.GET
+import retrofit2.http.Multipart
+import retrofit2.http.POST
+import retrofit2.http.PUT
+import retrofit2.http.Part
+import retrofit2.http.Path
+import retrofit2.http.Query
+import java.util.concurrent.TimeUnit
+
+/** Version du contrat d'API que cette app sait parler (ADR-025). */
+const val SUPPORTED_API_VERSION = 1
+
+@Serializable
+data class Health(
+    val status: String,
+    val app: String,
+    val version: String,
+    @SerialName("api_version") val apiVersion: Int,
+    val revision: Long,
+    @SerialName("public_url") val publicUrl: String? = null,
+)
+
+@Serializable
+data class ClaimRequest(
+    val code: String,
+    @SerialName("device_name") val deviceName: String,
+    val platform: String = "android",
+)
+
+@Serializable
+data class ClaimResponse(
+    val token: String,
+    @SerialName("device_id") val deviceId: String,
+    @SerialName("api_version") val apiVersion: Int,
+    @SerialName("public_url") val publicUrl: String,
+)
+
+@Serializable
+data class Change(
+    val entity: String,
+    val id: String,
+    val op: String,
+    @SerialName("updated_at") val updatedAt: String,
+    val data: JsonObject? = null,
+)
+
+@Serializable
+data class SyncRequest(
+    @SerialName("person_id") val personId: String? = null,
+    @SerialName("since_revision") val sinceRevision: Long,
+    val changes: List<Change> = emptyList(),
+    val limit: Int = 2000,
+)
+
+@Serializable
+data class RemoteItem(
+    val entity: String? = null,
+    val id: String,
+    val data: JsonObject,
+    val meta: JsonObject,
+)
+
+@Serializable
+data class ChangeResult(
+    val entity: String,
+    val id: String,
+    val status: String,
+    val error: String? = null,
+    val current: RemoteItem? = null,
+)
+
+@Serializable
+data class SyncResponse(
+    val revision: Long,
+    @SerialName("has_more") val hasMore: Boolean,
+    @SerialName("server_time") val serverTime: String,
+    val results: List<ChangeResult>,
+    val changes: List<RemoteItem>,
+)
+
+@Serializable
+data class StatementLineDto(
+    val id: String,
+    val date: String,
+    val label: String,
+    val amount: Long,
+    val status: String,
+    @SerialName("operation_id") val operationId: String? = null,
+    val candidates: List<String> = emptyList(),
+    @SerialName("suggested_line_id") val suggestedLineId: String? = null,
+)
+
+@Serializable
+data class ImportDto(
+    val id: String,
+    @SerialName("account_id") val accountId: String? = null,
+    val filename: String,
+    val format: String,
+    @SerialName("period_start") val periodStart: String? = null,
+    @SerialName("period_end") val periodEnd: String? = null,
+    @SerialName("line_count") val lineCount: Int = 0,
+    @SerialName("duplicate_count") val duplicateCount: Int = 0,
+    @SerialName("created_at") val createdAt: String,
+    val counts: Map<String, Int> = emptyMap(),
+    @SerialName("to_review") val toReview: Int = 0,
+    val lines: List<StatementLineDto> = emptyList(),
+    val duplicate: Boolean = false,
+)
+
+@Serializable
+data class Resolution(
+    val action: String,
+    @SerialName("operation_id") val operationId: String? = null,
+    @SerialName("budget_line_id") val budgetLineId: String? = null,
+    val shared: Boolean? = null,
+)
+
+interface EscarcelleApi {
+    @GET("health")
+    suspend fun health(): Health
+
+    @POST("api/v1/pairing/claim")
+    suspend fun claim(@Body body: ClaimRequest): ClaimResponse
+
+    @POST("api/v1/sync")
+    suspend fun sync(@Body body: SyncRequest): SyncResponse
+
+    @PUT("api/v1/attachments/{id}/file")
+    suspend fun uploadFile(@Path("id") id: String, @Body body: RequestBody): JsonObject
+
+    @GET("api/v1/attachments/{id}/file")
+    suspend fun downloadFile(@Path("id") id: String): ResponseBody
+
+    @Multipart
+    @POST("api/v1/imports")
+    suspend fun uploadStatement(
+        @Part file: MultipartBody.Part,
+        @Query("account_id") accountId: String?,
+    ): ImportDto
+
+    @GET("api/v1/imports")
+    suspend fun listImports(): List<ImportDto>
+
+    @GET("api/v1/imports/{id}")
+    suspend fun getImport(@Path("id") id: String): ImportDto
+
+    @POST("api/v1/imports/{id}/lines/{line}/resolve")
+    suspend fun resolve(@Path("id") id: String, @Path("line") line: String, @Body body: Resolution): StatementLineDto
+
+    @POST("api/v1/imports/{id}/create-all")
+    suspend fun createAll(@Path("id") id: String): ImportDto
+}
+
+object ApiFactory {
+    /** Client court : sur le réseau local, un serveur qui ne répond pas en 3 s est absent. */
+    fun create(baseUrl: String, token: () -> String?): EscarcelleApi {
+        val client = OkHttpClient.Builder()
+            .connectTimeout(3, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .writeTimeout(60, TimeUnit.SECONDS)
+            .addInterceptor { chain ->
+                val request = chain.request()
+                val t = token()
+                chain.proceed(
+                    if (t == null) request else request.newBuilder().header("Authorization", "Bearer $t").build(),
+                )
+            }
+            .build()
+        return Retrofit.Builder()
+            .baseUrl(normalize(baseUrl))
+            .client(client)
+            .addConverterFactory(WireJson.asConverterFactory("application/json".toMediaType()))
+            .build()
+            .create(EscarcelleApi::class.java)
+    }
+
+    /** « 192.168.1.19:8100 » → « http://192.168.1.19:8100/ ». */
+    fun normalize(url: String): String {
+        var u = url.trim()
+        if (!u.startsWith("http://") && !u.startsWith("https://")) u = "http://$u"
+        return if (u.endsWith("/")) u else "$u/"
+    }
+}

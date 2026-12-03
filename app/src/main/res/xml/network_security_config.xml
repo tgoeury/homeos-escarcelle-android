@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ADR-027 : HTTP en clair autorisé (serveur du réseau local sans reverse proxy) ;
+     en HTTPS, autorités publiques ET autorités installées par l'utilisateur (homelab). -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
