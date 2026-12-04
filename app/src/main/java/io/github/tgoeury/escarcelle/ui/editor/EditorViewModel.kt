@@ -50,6 +50,8 @@ data class EditorState(
     /** Ventilation sur plusieurs lignes (A-02) ; vide = une seule ligne (`lineId`). */
     val split: List<SplitRow> = emptyList(),
     val source: String = "manual",
+    /** Échéance réglée par cette opération (A-09) : la retire du « à venir ». */
+    val recurringId: String? = null,
     val loaded: Boolean = false,
     /** Ticket ou facture à joindre à l'enregistrement (A-04). */
     val attachment: io.github.tgoeury.escarcelle.ocr.PendingFile? = null,
@@ -76,15 +78,22 @@ class EditorViewModel(private val c: AppContainer, private val operationId: Stri
     val state: StateFlow<EditorState> = _state
 
     init {
-        viewModelScope.launch {
-            val settings = c.prefs.current()
-            val existing = operationId?.let { c.repository.get(Entity.OPERATION, it, OperationData.serializer()) }
-            _state.value = if (existing != null) fromOperation(existing) else EditorState(
-                paidBy = settings.personId,
-                accountId = settings.defaultAccountId,
-                loaded = true,
-            )
-        }
+        viewModelScope.launch { _state.value = initial() }
+    }
+
+    /**
+     * Formulaire de départ : l'opération telle qu'enregistrée, ou un formulaire vierge.
+     * Le ViewModel survit à la fermeture de la feuille (il vit avec l'activité) : la saisie en
+     * cours est donc gardée tant qu'elle n'est pas enregistrée, et repart d'ici après.
+     */
+    private suspend fun initial(): EditorState {
+        val settings = c.prefs.current()
+        val existing = operationId?.let { c.repository.get(Entity.OPERATION, it, OperationData.serializer()) }
+        return if (existing != null) fromOperation(existing) else EditorState(
+            paidBy = settings.personId,
+            accountId = settings.defaultAccountId,
+            loaded = true,
+        )
     }
 
     private fun fromOperation(item: Item<OperationData>): EditorState {
@@ -119,6 +128,7 @@ class EditorViewModel(private val c: AppContainer, private val operationId: Stri
             },
             split = if (d.allocations.size > 1) d.allocations.map { SplitRow(it.budgetLineId, centsToKeypad(it.amount)) } else emptyList(),
             source = d.source,
+            recurringId = d.recurringId,
             loaded = true,
         )
     }
@@ -189,6 +199,7 @@ class EditorViewModel(private val c: AppContainer, private val operationId: Stri
             paidBy = s.paidBy,
             shared = s.shared,
             source = s.source,
+            recurringId = s.recurringId,
             transferRole = role,
             counterpartAccountId = if (s.type == EntryType.TRANSFER) s.counterpartAccountId else null,
             topupLineId = if (role == "topup") s.topupLineId else null,
@@ -205,6 +216,7 @@ class EditorViewModel(private val c: AppContainer, private val operationId: Stri
         val opId = c.repository.saveOperation(data, s.id)
         s.attachment?.let { c.attach(opId, it) }
         learn(s)
+        _state.value = initial() // enregistrée : la prochaine saisie repart d'un formulaire vierge
         onDone()
     }
 
@@ -241,6 +253,7 @@ class EditorViewModel(private val c: AppContainer, private val operationId: Stri
 
     fun delete(onDone: () -> Unit) = viewModelScope.launch {
         _state.value.id?.let { c.repository.delete(Entity.OPERATION, it) }
+        _state.value = initial()
         onDone()
     }
 

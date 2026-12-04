@@ -68,8 +68,8 @@ import java.time.format.FormatStyle
 const val GLOBAL_LINE = "global"
 
 class BudgetsViewModel(c: AppContainer) : ViewModel() {
-    val calc: StateFlow<BudgetCalc?> = combine(lookupsFlow(c), c.repository.operations, c.repository.limits) { l, o, lim ->
-        BudgetCalc(l, o, lim)
+    val calc: StateFlow<BudgetCalc?> = combine(lookupsFlow(c), c.repository.operations, c.repository.limits, c.repository.recurring) { l, o, lim, r ->
+        BudgetCalc(l, o, lim, recurring = r)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 }
 
@@ -151,7 +151,9 @@ private fun SpendingView(calc: BudgetCalc, nav: Navigator) {
             AmountLabel(money.format(consumed, false), size = 28, weight = FontWeight.Medium)
             if (envelope != null) Muted(stringResource(R.string.home_of, money.format(envelope, false)), size = 14)
         }
-        if (envelope != null) ProgressBar(if (envelope > 0) consumed.toFloat() / envelope else 1f, color = if (consumed > envelope) p.accentHigh else p.accent)
+        val planned = calc.planned(window, null, person)
+        if (envelope != null) ProgressBar(if (envelope > 0) consumed.toFloat() / envelope else 1f, color = if (consumed > envelope) p.accentHigh else p.accent,
+            planned = if (envelope > 0) planned.toFloat() / envelope else 0f)
         val over = (globals + lineStatuses.values.filterNotNull()).count { it.state == LimitState.EXCEEDED }
         Muted(
             (if (over > 0) stringResource(R.string.budgets_over_count, over) else stringResource(R.string.budgets_all_within)) +
@@ -192,7 +194,8 @@ private fun LineRow(line: Item<BudgetLineData>, status: LimitStatus?, consumed: 
                 }
             }
             if (status != null) {
-                ProgressBar(status.ratio, height = 4.dp, color = if (status.state == LimitState.EXCEEDED) p.accentHigh else p.accent)
+                ProgressBar(status.ratio, height = 4.dp, color = if (status.state == LimitState.EXCEEDED) p.accentHigh else p.accent,
+                    planned = status.plannedRatio)
                 val trending = status.projected != null && status.projected > status.amount && status.consumed < status.amount
                 Text(
                     when {

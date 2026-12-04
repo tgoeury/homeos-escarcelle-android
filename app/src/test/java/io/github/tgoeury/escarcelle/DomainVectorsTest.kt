@@ -12,6 +12,8 @@ import io.github.tgoeury.escarcelle.core.Money
 import io.github.tgoeury.escarcelle.core.Operation
 import io.github.tgoeury.escarcelle.core.PeriodType
 import io.github.tgoeury.escarcelle.core.Periods
+import io.github.tgoeury.escarcelle.core.Planned
+import io.github.tgoeury.escarcelle.core.Recurrences
 import io.github.tgoeury.escarcelle.core.Settlement
 import io.github.tgoeury.escarcelle.core.Sharing
 import io.github.tgoeury.escarcelle.core.TransferRole
@@ -41,7 +43,8 @@ class DomainVectorsTest {
         /** Versions copiées depuis le serveur ; à mettre à jour avec tools/sync_test_vectors.sh. */
         val EXPECTED_VERSIONS = mapOf(
             "money.json" to 1, "periods.json" to 1, "sharing.json" to 1,
-            "budget.json" to 1, "balance.json" to 1, "goals.json" to 1, "normalize.json" to 1,
+            "budget.json" to 1, "balance.json" to 2, "goals.json" to 1, "normalize.json" to 1,
+            "recurring.json" to 1,
         )
 
         fun load(name: String): JsonObject {
@@ -136,6 +139,7 @@ class DomainVectorsTest {
                 topupLineId = o["topup_line_id"].str(),
                 topupPeriod = PeriodType.of(o["topup_period"].str()),
                 goalId = o["goal_id"].str(),
+                joint = o["joint"]?.jsonPrimitive?.boolean ?: false,
             )
         }
     }
@@ -188,6 +192,46 @@ class DomainVectorsTest {
         assertEquals(suggestions(v.getValue("expected_suggestions")), Balance.suggestSettlements(result))
         for (c in v.getValue("suggestions").jsonArray.map { it.jsonObject }) {
             assertEquals(suggestions(c.getValue("expected")), Balance.suggestSettlements(c.getValue("balance").cents()))
+        }
+        // Mode compte joint (ADR-045) : l'opération du compte joint sort de l'équilibre.
+        val joint = v.getValue("joint").jsonObject
+        val jointOps = operations(JsonObject(budget + ("operations" to joint.getValue("operations"))))
+        assertEquals(joint.getValue("expected").cents(), Balance.balances(jointOps, emptyList(), persons))
+    }
+
+    @Test
+    fun recurring() {
+        val v = load("recurring.json")
+        for (c in v.getValue("pending").jsonArray.map { it.jsonObject }) {
+            val result = Recurrences.pending(
+                c.d("anchor"), Recurrences.Frequency.of(c.s("frequency")), c.dOrNull("until"),
+                c.getValue("paid").jsonArray.map { LocalDate.parse(it.jsonPrimitive.content) },
+                Window(c.d("start"), c.d("end")), c.d("today"),
+            )
+            assertEquals(c.s("_comment"), c.getValue("expected").jsonArray.map { it.jsonPrimitive.content }, result.map { it.toString() })
+        }
+        val pl = v.getValue("planned").jsonObject
+        val persons = pl.getValue("persons").jsonArray.map { it.jsonPrimitive.content }
+        val weights = Sharing.resolveWeights(null, pl.getValue("default_split").weights(), persons)
+        val lines = pl.getValue("lines").jsonArray.map { Line(it.jsonObject.s("id"), it.jsonObject["parent_id"].str()) }
+        val dues = pl.getValue("dues").jsonArray.map { it.jsonObject }.map { x ->
+            val shared = x.getValue("shared").jsonPrimitive.boolean
+            Planned(x.d("date"), x.s("line_id"), x.getValue("amount").jsonPrimitive.long, shared, if (shared) weights else emptyMap())
+        }
+        for (c in pl.getValue("cases").jsonArray.map { it.jsonObject }) {
+            val result = Budget.planned(dues, lines, Window(c.d("start"), c.d("end")), c["line_id"].str(), c["person_id"].str())
+            assertEquals(c.s("_comment"), c.getValue("expected").jsonPrimitive.long, result)
+        }
+        for (c in pl.getValue("limit_status").jsonArray.map { it.jsonObject }) {
+            val x = c.getValue("limit").jsonObject
+            val limit = Limit(x.s("id"), PeriodType.of(x.s("period"))!!, x.getValue("amount").jsonPrimitive.long, x["line_id"].str(), x["person_id"].str())
+            val st = Budget.limitStatus(limit, emptyList(), lines, c.d("date"), c.d("today"), 90, dues)
+            val label = c.s("_comment")
+            assertEquals(label, c.getValue("consumed").jsonPrimitive.long, st.consumed)
+            assertEquals(label, c.getValue("planned").jsonPrimitive.long, st.planned)
+            assertEquals(label, c.getValue("remaining").jsonPrimitive.long, st.remaining)
+            assertEquals(label, c.getValue("remaining_after_planned").jsonPrimitive.long, st.remainingAfterPlanned)
+            assertEquals(label, c.s("state"), st.state.wire)
         }
     }
 

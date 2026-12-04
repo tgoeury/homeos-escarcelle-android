@@ -147,7 +147,8 @@ fun BillsScreen(nav: Navigator) {
                 Text(stringResource(title).uppercase(), style = MaterialTheme.typography.labelSmall, color = p.muted)
                 list.forEach { due -> DueRow(due, lookups, onEdit = { editing = due.item.id to due.item.data }, onPay = {
                     if (due.item.data.budgetLineId != null) vm.markPaid(due)
-                    else nav.add(EditorPreset(amount = due.item.data.amount, origin = due.item.data.name, source = "recurring"))
+                    else nav.add(EditorPreset(amount = due.item.data.amount, origin = due.item.data.name, source = "recurring",
+                        recurringId = due.item.id))
                 }) }
             }
         }
@@ -174,12 +175,13 @@ private fun DueRow(due: Due, lookups: Lookups, onEdit: () -> Unit, onPay: () -> 
         Column(Modifier.weight(1f)) {
             Text(r.name, fontSize = 14.sp, color = p.text)
             val who = if (r.shared) stringResource(R.string.bills_split) else stringResource(R.string.bills_pays, lookups.personName(r.paidBy))
+            val line = lookups.line(r.budgetLineId)?.data?.name ?: stringResource(R.string.bills_no_line_short)
             Muted(
                 when {
                     due.paidOn != null -> stringResource(R.string.bills_paid_on, dayLabel(due.paidOn))
                     due.date != null -> stringResource(R.string.bills_due_on, dayLabel(due.date))
                     else -> stringResource(R.string.bills_ended)
-                } + " · " + who,
+                } + " · " + who + " · " + line,
                 size = 12,
             )
         }
@@ -249,16 +251,22 @@ private fun RecurringDialog(
                 OutlinedTextField(name, { name = it }, singleLine = true, label = { Text(stringResource(R.string.field_name)) })
                 OutlinedTextField(amount, { amount = it }, singleLine = true, label = { Text(stringResource(R.string.field_amount)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                // Ligne de budget (ADR-044) : l'échéance y compte « à venir » jusqu'à son paiement.
+                Text(stringResource(R.string.field_line), style = MaterialTheme.typography.labelLarge)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ChoiceChip(stringResource(R.string.bills_no_line), line == null, { line = null })
+                    lookups.ordered("expense").forEach { l ->
+                        val parent = lookups.line(l.data.parentId)
+                        ChoiceChip(if (parent != null) "${parent.data.name} › ${l.data.name}" else l.data.name, line == l.id, { line = l.id }, icon = l.data.icon)
+                    }
+                }
+                Muted(stringResource(if (line == null) R.string.bills_no_line_help else R.string.bills_line_help), size = 12)
                 ToggleRow(stringResource(R.string.bills_estimated), null, estimated) { estimated = it }
                 Row(Modifier.horizontalScroll(rememberScrollState())) {
                     Segmented(listOf("weekly" to stringResource(R.string.period_week), "monthly" to stringResource(R.string.period_month),
                         "quarterly" to stringResource(R.string.period_quarter_short), "yearly" to stringResource(R.string.period_year)), frequency, { frequency = it })
                 }
                 OutlinedTextField(anchor, { anchor = it }, singleLine = true, label = { Text(stringResource(R.string.bills_first_due)) })
-                Muted(stringResource(R.string.field_line), size = 12)
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    lookups.ordered("expense").forEach { l -> ChoiceChip(l.data.name, line == l.id, { line = l.id }, icon = l.data.icon) }
-                }
                 ToggleRow(stringResource(R.string.shared), null, shared) { shared = it }
                 Row(Modifier.horizontalScroll(rememberScrollState())) {
                     Segmented(lookups.activePersons.map { it.id to it.data.name }, payer ?: "", { payer = it })

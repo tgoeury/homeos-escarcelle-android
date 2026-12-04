@@ -71,6 +71,9 @@ class SettingsViewModel(private val c: AppContainer) : ViewModel() {
     fun setSplit(weights: Map<String, Int>) = viewModelScope.launch {
         c.repository.saveHousehold(c.repository.householdNow().copy(defaultSplit = weights))
     }
+    fun setJointMode(on: Boolean) = viewModelScope.launch {
+        c.repository.saveHousehold(c.repository.householdNow().copy(jointAccountMode = on))
+    }
     fun setTheme(mode: ThemeMode) = viewModelScope.launch { c.prefs.setTheme(mode) }
     fun setNotifications(budget: Boolean? = null, goals: Boolean? = null, weekly: Boolean? = null) =
         viewModelScope.launch { c.prefs.setNotifications(budget, goals, weekly) }
@@ -132,6 +135,9 @@ fun SettingsScreen(nav: Navigator) {
                 }
             }
             Muted(stringResource(R.string.settings_accounts_hint), size = 12)
+            ToggleRow(stringResource(R.string.settings_joint_mode), stringResource(R.string.settings_joint_mode_sub), lookups.household.jointAccountMode) {
+                vm.setJointMode(it)
+            }
             GhostButton(stringResource(R.string.settings_add_account), icon = R.drawable.ph_plus, onClick = { editAccount = null to AccountData(name = "") })
         }
 

@@ -68,6 +68,7 @@ data class EditorPreset(
     val lineId: String? = null,
     val source: String? = null,
     val type: EntryType? = null,
+    val recurringId: String? = null,
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -89,6 +90,7 @@ fun EditorSheet(operationId: String?, preset: EditorPreset? = null, onDismiss: (
                     lineId = preset.lineId ?: s.lineId,
                     source = preset.source ?: s.source,
                     type = preset.type ?: s.type,
+                    recurringId = preset.recurringId ?: s.recurringId,
                 )
             }
             preset.origin?.let(vm::onOrigin)
@@ -349,10 +351,22 @@ private fun MetaRow(vm: EditorViewModel, s: EditorState, lookups: Lookups) {
             ChoiceChip(stringResource(R.string.shared), s.shared, { vm.update { it.copy(shared = true) } }, icon = "ph-users")
             ChoiceChip(stringResource(R.string.personal), !s.shared, { vm.update { it.copy(shared = false, myShare = null) } })
         }
+        val jointMode = lookups.household.jointAccountMode
         lookups.accounts.filter { !it.data.archived }.forEach { account ->
-            ChoiceChip(account.data.name, s.accountId == account.id,
-                { vm.update { it.copy(accountId = if (it.accountId == account.id) null else account.id) } }, icon = "ph-bank")
+            ChoiceChip(account.data.name, s.accountId == account.id, {
+                vm.update {
+                    val picked = if (it.accountId == account.id) null else account.id
+                    // Compte joint (ADR-045) : dépense commune par nature.
+                    val joint = jointMode && picked != null && account.data.ownerId == null
+                    it.copy(accountId = picked, shared = if (joint && it.type != EntryType.TRANSFER) true else it.shared)
+                }
+            }, icon = "ph-bank")
         }
+    }
+    if (lookups.household.jointAccountMode && s.type != EntryType.TRANSFER && s.accountId != null &&
+        lookups.account(s.accountId)?.data?.ownerId == null && lookups.account(s.accountId) != null
+    ) {
+        Muted(stringResource(R.string.editor_joint_hint), size = 12)
     }
     if (s.shared && s.type != EntryType.TRANSFER && lookups.others().isNotEmpty() && lookups.me != null) {
         val partner = lookups.others().first()

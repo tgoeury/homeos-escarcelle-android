@@ -35,8 +35,12 @@
     <string name="bills_ended">Terminée</string>
     <string name="bills_estimated">Montant estimé (variable)</string>
     <string name="bills_first_due">Première échéance (AAAA-MM-JJ)</string>
+    <string name="bills_line_help">Comptée « à venir » dans cette ligne de budget jusqu’à son paiement.</string>
     <string name="bills_mark_paid">Marquer payée</string>
     <string name="bills_monthly">Chaque mois</string>
+    <string name="bills_no_line">Hors budget</string>
+    <string name="bills_no_line_help">Sans ligne de budget, l’échéance n’est comptée dans aucun budget.</string>
+    <string name="bills_no_line_short">hors budget</string>
     <string name="bills_paid">Payée</string>
     <string name="bills_paid_on">Payée %1$s</string>
     <string name="bills_pays">payée par %1$s</string>
@@ -50,6 +54,7 @@
     <string name="budgets_hint">Touchez une ligne pour définir ses limites : plusieurs peuvent coexister (par semaine et par mois, par exemple).</string>
     <string name="budgets_over_count">%1$d dépassement(s)</string>
     <string name="budgets_spending">Dépenses</string>
+    <string name="editor_joint_hint">Compte joint : dépense commune, hors de l’équilibre entre vous.</string>
     <string name="editor_note">Note (facultatif)</string>
     <string name="editor_origin_in">De qui ? (origine)</string>
     <string name="editor_origin_out">Où ? (commerce, bénéficiaire)</string>
@@ -98,6 +103,7 @@
     <string name="home_left_together">Reste à dépenser ensemble</string>
     <string name="home_of">sur %1$s</string>
     <string name="home_per_day">Environ %1$s par jour pendant %2$d jours</string>
+    <string name="home_planned">%1$s à venir</string>
     <string name="home_recent">Dernières opérations</string>
     <string name="home_set_budgets">Définir les budgets du mois</string>
     <string name="home_share_of_spending">%1$d %% des dépenses</string>
@@ -243,6 +249,8 @@
     <string name="settings_add_person">Ajouter une personne</string>
     <string name="settings_budget">Budget</string>
     <string name="settings_household">Foyer</string>
+    <string name="settings_joint_mode">Mode compte joint</string>
+    <string name="settings_joint_mode_sub">Les dépenses d’un compte joint (sans titulaire) sont payées par le pot commun : elles comptent dans les budgets mais ne sont pas à partager entre vous.</string>
     <string name="settings_language">Langue</string>
     <string name="settings_lines">Lignes de budget</string>
     <string name="settings_member">Membre</string>

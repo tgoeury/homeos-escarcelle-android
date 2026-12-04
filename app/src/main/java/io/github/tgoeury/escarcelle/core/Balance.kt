@@ -4,12 +4,12 @@ package io.github.tgoeury.escarcelle.core
 data class Settlement(val fromPerson: String, val toPerson: String, val amount: Long)
 
 object Balance {
-    /** Positif : les autres doivent à cette personne. Somme nulle. */
+    /** Positif : les autres doivent à cette personne. Somme nulle. Compte joint exclu (ADR-045). */
     fun balances(operations: Iterable<Operation>, settlements: Iterable<Settlement>, persons: Collection<String>): Map<String, Long> {
         val result = persons.associateWith { 0L }.toMutableMap()
         for (op in operations) {
             val payer = op.paidBy ?: continue
-            if (!op.shared || op.weights.isEmpty()) continue
+            if (!op.shared || op.joint || op.weights.isEmpty()) continue
             val sign = when (op.kind) {
                 Kind.EXPENSE -> 1
                 Kind.REFUND -> -1

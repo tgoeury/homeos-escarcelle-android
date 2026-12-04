@@ -48,6 +48,8 @@ data class HouseholdData(
     @SerialName("goal_warning_days") val goalWarningDays: Int = 14,
     @SerialName("default_split") val defaultSplit: Map<String, Int> = emptyMap(),
     @SerialName("public_url") val publicUrl: String? = null,
+    /** Mode « compte joint » (ADR-045) : un compte sans titulaire est le pot commun. */
+    @SerialName("joint_account_mode") val jointAccountMode: Boolean = false,
 )
 
 @Serializable

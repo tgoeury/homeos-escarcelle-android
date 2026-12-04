@@ -35,8 +35,12 @@
     <string name="bills_ended">Ended</string>
     <string name="bills_estimated">Estimated amount (varies)</string>
     <string name="bills_first_due">First due date (YYYY-MM-DD)</string>
+    <string name="bills_line_help">Counted as “upcoming” in this budget line until it is paid.</string>
     <string name="bills_mark_paid">Mark paid</string>
     <string name="bills_monthly">Each month</string>
+    <string name="bills_no_line">No budget</string>
+    <string name="bills_no_line_help">Without a budget line, the bill counts in no budget.</string>
+    <string name="bills_no_line_short">no budget</string>
     <string name="bills_paid">Paid</string>
     <string name="bills_paid_on">Paid %1$s</string>
     <string name="bills_pays">%1$s pays</string>
@@ -50,6 +54,7 @@
     <string name="budgets_hint">Tap a line to set its limits: several limits can coexist (e.g. per week and per month).</string>
     <string name="budgets_over_count">%1$d over budget</string>
     <string name="budgets_spending">Spending</string>
+    <string name="editor_joint_hint">Joint account: common expense, left out of the balance between you.</string>
     <string name="editor_note">Note (optional)</string>
     <string name="editor_origin_in">From whom? (source)</string>
     <string name="editor_origin_out">Where? (shop, payee)</string>
@@ -98,6 +103,7 @@
     <string name="home_left_together">Left to spend together</string>
     <string name="home_of">of %1$s</string>
     <string name="home_per_day">About %1$s a day for the next %2$d days</string>
+    <string name="home_planned">%1$s upcoming</string>
     <string name="home_recent">Recent</string>
     <string name="home_set_budgets">Set monthly budgets</string>
     <string name="home_share_of_spending">%1$d%% of spending</string>
@@ -243,6 +249,8 @@
     <string name="settings_add_person">Add a person</string>
     <string name="settings_budget">Budget</string>
     <string name="settings_household">Household</string>
+    <string name="settings_joint_mode">Joint account mode</string>
+    <string name="settings_joint_mode_sub">Expenses on a joint account (no owner) are paid from the common pot: they count in budgets but are not split between you.</string>
     <string name="settings_language">Language</string>
     <string name="settings_lines">Budget lines</string>
     <string name="settings_member">Member</string>

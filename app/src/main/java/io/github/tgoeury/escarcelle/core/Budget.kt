@@ -5,7 +5,8 @@ import java.time.LocalDate
 /**
  * Miroir de `domain/budget.py` (specifications.md § 5) : seules les opérations partagées
  * comptent ; consommation = dépenses − remboursements, sous-lignes incluses ; une limite d'une
- * personne compte sa quote-part ; une rallonge augmente la limite du foyer visée pour sa période.
+ * personne compte sa quote-part ; une rallonge augmente la limite du foyer visée pour sa période ;
+ * les échéances à venir des factures sont comptées à part (`planned`, ADR-044).
  */
 enum class Direction(val wire: String) {
     IN("in"), OUT("out");
@@ -51,6 +52,17 @@ data class Operation(
     val topupLineId: String? = null,
     val topupPeriod: PeriodType? = null,
     val goalId: String? = null,
+    /** Payée depuis un compte joint en mode « compte joint » : hors équilibre (ADR-045). */
+    val joint: Boolean = false,
+)
+
+/** Échéance d'une facture pas encore payée (ADR-044) ; `weights` résolus, vides si non partagée. */
+data class Planned(
+    val day: LocalDate,
+    val lineId: String,
+    val amount: Long,
+    val shared: Boolean = true,
+    val weights: Map<String, Int> = emptyMap(),
 )
 
 data class Limit(
@@ -71,10 +83,14 @@ data class LimitStatus(
     val topup: Long,
     val state: LimitState,
     val projected: Long?,
+    val planned: Long = 0,
 ) {
     val amount: Long get() = baseAmount + topup
     val remaining: Long get() = amount - consumed
+    /** Reste une fois payées les échéances à venir de la période. */
+    val remainingAfterPlanned: Long get() = amount - consumed - planned
     val ratio: Float get() = if (amount <= 0) (if (consumed > 0) 1f else 0f) else consumed.toFloat() / amount
+    val plannedRatio: Float get() = if (amount <= 0) 0f else planned.toFloat() / amount
 }
 
 object Budget {
@@ -120,6 +136,28 @@ object Budget {
         return total
     }
 
+    /** Échéances à venir sur la fenêtre ; mêmes règles que `consumption` (partagées seulement). */
+    fun planned(
+        dues: Iterable<Planned>,
+        lines: Collection<Line>,
+        window: Window,
+        lineId: String? = null,
+        personId: String? = null,
+    ): Long {
+        val covered = lineId?.let { descendants(lines, it) }
+        var total = 0L
+        for (due in dues) {
+            if (!due.shared || !window.contains(due.day)) continue
+            if (covered != null && due.lineId !in covered) continue
+            total += when {
+                personId == null -> due.amount
+                due.weights.isNotEmpty() -> Sharing.splitCents(due.amount, due.weights)[personId] ?: 0
+                else -> 0
+            }
+        }
+        return total
+    }
+
     fun topups(operations: Iterable<Operation>, window: Window, period: PeriodType, lineId: String?): Long =
         operations.filter {
             it.kind == Kind.TRANSFER && it.direction == Direction.IN && it.transferRole == TransferRole.TOPUP &&
@@ -143,6 +181,7 @@ object Budget {
         day: LocalDate,
         today: LocalDate,
         alertThresholdPct: Int = 90,
+        dues: List<Planned> = emptyList(),
     ): LimitStatus {
         val window = limitWindow(limit, day)
         val consumed = consumption(operations, lines, window, limit.lineId, limit.personId)
@@ -155,6 +194,7 @@ object Budget {
         }
         val elapsed = Periods.elapsedDays(window, today)
         val projected = elapsed?.let { Periods.divRound(consumed * window.days, it) }
-        return LimitStatus(limit.id, window, consumed, limit.amount, topup, state, projected)
+        val upcoming = planned(dues, lines, window, limit.lineId, limit.personId)
+        return LimitStatus(limit.id, window, consumed, limit.amount, topup, state, projected, upcoming)
     }
 }

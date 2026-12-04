@@ -71,8 +71,8 @@ import java.time.LocalDate
 data class LineDetailUi(val calc: BudgetCalc? = null, val limits: List<Item<BudgetLimitData>> = emptyList(), val ops: List<Item<OperationData>> = emptyList())
 
 class LineDetailViewModel(private val c: AppContainer) : ViewModel() {
-    val ui: StateFlow<LineDetailUi> = combine(lookupsFlow(c), c.repository.operations, c.repository.limits) { l, o, lim ->
-        LineDetailUi(BudgetCalc(l, o, lim), lim, o)
+    val ui: StateFlow<LineDetailUi> = combine(lookupsFlow(c), c.repository.operations, c.repository.limits, c.repository.recurring) { l, o, lim, r ->
+        LineDetailUi(BudgetCalc(l, o, lim, recurring = r), lim, o)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), LineDetailUi())
 
     fun saveLimit(data: BudgetLimitData, id: String?) = viewModelScope.launch {
@@ -139,6 +139,7 @@ fun LineDetailScreen(nav: Navigator, lineId: String) {
                 ProgressBar(
                     st.ratio, height = 8.dp, color = if (st.state == LimitState.EXCEEDED) p.accentHigh else p.accent,
                     marker = Periods.elapsedDays(st.window, today)?.let { it.toFloat() / st.window.days },
+                    planned = st.plannedRatio,
                 )
                 val daysLeft = (st.window.days - (Periods.elapsedDays(st.window, today) ?: 0)).coerceAtLeast(0)
                 Text(
@@ -152,6 +153,7 @@ fun LineDetailScreen(nav: Navigator, lineId: String) {
                     fontSize = 14.sp, color = if (st.state == LimitState.OK) p.muted else p.accentHigh,
                 )
                 if (st.topup > 0) Muted(stringResource(R.string.limit_topup_included, money.format(st.topup, false)), size = 12)
+                if (st.planned > 0) Muted(stringResource(R.string.home_planned, money.format(st.planned, false)), size = 12)
             }
         }
         GhostButton(stringResource(R.string.limits_add), icon = R.drawable.ph_plus, onClick = {

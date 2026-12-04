@@ -46,6 +46,16 @@ object Recurrences {
         return null
     }
 
+    /**
+     * Échéances de la fenêtre encore à payer (ADR-044) : payée si une opération liée tombe dans
+     * sa période de facturation ; non payée, elle reste à venir jusqu'à la fin de cette période.
+     */
+    fun pending(anchor: LocalDate, frequency: Frequency, end: LocalDate?, paidDays: Collection<LocalDate>, window: Window, today: LocalDate): List<LocalDate> =
+        occurrences(anchor, frequency, end, window).filter { d ->
+            val billing = billingWindow(frequency, d)
+            billing.end.isAfter(today) && paidDays.none { billing.contains(it) }
+        }
+
     /** Période de facturation d'une échéance : elle est payée si une opération liée y tombe. */
     fun billingWindow(frequency: Frequency, occurrence: LocalDate): Window = Periods.windowFor(frequency.period, occurrence)
 

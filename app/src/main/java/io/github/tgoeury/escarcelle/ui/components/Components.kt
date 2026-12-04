@@ -105,13 +105,19 @@ fun ProgressBar(
     color: Color = LocalPalette.current.accent,
     /** Position du « jour » dans la période (repère vertical), entre 0 et 1. */
     marker: Float? = null,
+    /** Part des échéances à venir (ADR-044), dessinée en transparence à la suite du dépensé. */
+    planned: Float = 0f,
+    plannedColor: Color = color.copy(alpha = 0.35f),
 ) {
     val p = LocalPalette.current
     Box(modifier.fillMaxWidth().height(height + 8.dp), contentAlignment = Alignment.CenterStart) {
         Box(
             Modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(height / 2)).background(p.track)
                 .drawBehind {
-                    val w = size.width * fraction.coerceIn(0f, 1f)
+                    val filled = fraction.coerceIn(0f, 1f)
+                    val w = size.width * filled
+                    val ahead = size.width * planned.coerceIn(0f, 1f - filled)
+                    if (ahead > 0f) drawRect(plannedColor, topLeft = Offset(w, 0f), size = size.copy(width = ahead))
                     drawRect(color, size = size.copy(width = w))
                 },
         )

@@ -75,15 +75,16 @@ data class HomeUi(
 
 class HomeViewModel(private val c: AppContainer) : ViewModel() {
     private val status = combine(c.repository.pendingCount, c.repository.errorCount, c.syncing, c.prefs.settings) { a, b, s, st -> listOf(a, b, s, st) }
+    private val limitsAndBills = combine(c.repository.limits, c.repository.recurring) { l, r -> l to r }
     val ui: StateFlow<HomeUi> = combine(
         lookupsFlow(c),
         c.repository.operations, // toutes : l'équilibre entre personnes porte sur tout l'historique
-        c.repository.limits,
+        limitsAndBills,
         c.repository.settlements,
         status,
-    ) { lookups, ops, limits, settlements, st ->
+    ) { lookups, ops, (limits, recurring), settlements, st ->
         HomeUi(
-            calc = BudgetCalc(lookups, ops, limits),
+            calc = BudgetCalc(lookups, ops, limits, recurring = recurring),
             recent = ops.sortedWith(compareByDescending<Item<OperationData>> { it.data.date }.thenByDescending { it.updatedAt }).take(5),
             settlements = settlements,
             pending = st[0] as Int,
@@ -141,21 +142,29 @@ fun HomeScreen(nav: Navigator) {
         val envelope = calc.monthlyEnvelope()
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (envelope != null) {
-                val (spent, limit) = envelope
-                val remaining = (limit - spent).coerceAtLeast(0)
+                val (spent, planned, limit) = envelope
+                // Reste à dépenser et rythme quotidien tiennent compte des échéances à venir (ADR-044).
+                val remaining = envelope.remaining
                 Muted(stringResource(R.string.home_left_together))
                 BigAmount(money.format(remaining))
                 Text(
                     stringResource(R.string.home_per_day, money.format(remaining / daysLeft.coerceAtLeast(1), showCents = false), daysLeft),
                     color = p.muted, fontSize = 14.sp,
                 )
+                val tooMuch = spent + planned > limit
                 ProgressBar(
                     if (limit > 0) spent.toFloat() / limit else 1f, Modifier.padding(top = 8.dp),
                     color = if (spent > limit) p.accentHigh else p.accent,
                     marker = (Periods.elapsedDays(month, today) ?: 0).toFloat() / month.days,
+                    planned = if (limit > 0) planned.toFloat() / limit else 0f,
+                    plannedColor = (if (tooMuch) p.accentHigh else p.accent).copy(alpha = 0.35f),
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Muted(stringResource(R.string.home_spent, money.format(spent, showCents = false)), size = 12)
+                    Muted(
+                        stringResource(R.string.home_spent, money.format(spent, showCents = false)) +
+                            if (planned > 0) " · " + stringResource(R.string.home_planned, money.format(planned, showCents = false)) else "",
+                        size = 12,
+                    )
                     Muted(stringResource(R.string.home_of, money.format(limit, showCents = false)), size = 12)
                 }
             } else {
@@ -210,7 +219,8 @@ fun HomeScreen(nav: Navigator) {
                                     fontSize = 13.sp, color = if (status.state == LimitState.OK) p.muted else p.accentHigh,
                                 )
                             }
-                            ProgressBar(status.ratio, height = 4.dp, color = if (status.state == LimitState.EXCEEDED) p.accentHigh else p.accent)
+                            ProgressBar(status.ratio, height = 4.dp, color = if (status.state == LimitState.EXCEEDED) p.accentHigh else p.accent,
+                                planned = status.plannedRatio)
                         }
                     }
                 }
