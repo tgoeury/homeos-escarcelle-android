@@ -162,8 +162,10 @@ fun SettingsScreen(nav: Navigator) {
 
         Section(stringResource(R.string.settings_preferences)) {
             Muted(stringResource(R.string.settings_theme), size = 12)
-            Segmented(listOf(ThemeMode.SYSTEM to stringResource(R.string.theme_system), ThemeMode.LIGHT to stringResource(R.string.theme_light),
-                ThemeMode.DARK to stringResource(R.string.theme_dark)), s.theme, vm::setTheme)
+            Row(Modifier.horizontalScroll(rememberScrollState())) {
+                Segmented(listOf(ThemeMode.SYSTEM to stringResource(R.string.theme_system), ThemeMode.LIGHT to stringResource(R.string.theme_light),
+                    ThemeMode.DARK to stringResource(R.string.theme_dark), ThemeMode.HOMEOS to stringResource(R.string.theme_homeos)), s.theme, vm::setTheme)
+            }
             Muted(stringResource(R.string.settings_language), size = 12, modifier = Modifier.padding(top = 8.dp))
             val current = AppCompatDelegate.getApplicationLocales().toLanguageTags().ifEmpty { "" }
             Row(Modifier.horizontalScroll(rememberScrollState())) {
@@ -200,7 +202,7 @@ fun SettingsScreen(nav: Navigator) {
                 SecondaryButton(stringResource(R.string.sync_now), icon = R.drawable.ph_arrow_clockwise, onClick = vm::syncNow)
                 SecondaryButton(stringResource(R.string.settings_switch_person), icon = R.drawable.ph_user, onClick = vm::switchPerson)
             }
-            SecondaryButton(stringResource(R.string.settings_reset), icon = R.drawable.ph_trash, color = p.accentHigh, onClick = { confirmReset = true })
+            SecondaryButton(stringResource(R.string.settings_reset), icon = R.drawable.ph_trash, color = p.alert, onClick = { confirmReset = true })
         }
         UpdateSection(vm)
     }
@@ -365,7 +367,7 @@ private fun UpdateSection(vm: SettingsViewModel) {
                         UpdateError.INSTALL -> R.string.update_err_install
                     },
                 )
-                Text(reason + (st.detail?.let { " ($it)" } ?: ""), color = p.accentHigh, style = MaterialTheme.typography.bodySmall)
+                Text(reason + (st.detail?.let { " ($it)" } ?: ""), color = p.alert, style = MaterialTheme.typography.bodySmall)
                 val info = st.info
                 if (info != null && st.error != UpdateError.SIGNATURE) {
                     SecondaryButton(stringResource(R.string.update_retry), icon = R.drawable.ph_arrow_clockwise, onClick = { start(info) })

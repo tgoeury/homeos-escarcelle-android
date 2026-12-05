@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,7 +45,10 @@ import io.github.tgoeury.escarcelle.ui.home.HomeScreen
 import io.github.tgoeury.escarcelle.ui.insights.InsightsScreen
 import io.github.tgoeury.escarcelle.ui.settings.LinesScreen
 import io.github.tgoeury.escarcelle.ui.settings.SettingsScreen
+import io.github.tgoeury.escarcelle.ui.theme.HomeosTokens
 import io.github.tgoeury.escarcelle.ui.theme.LocalPalette
+import io.github.tgoeury.escarcelle.ui.theme.appBackground
+import io.github.tgoeury.escarcelle.ui.theme.shape
 
 object Routes {
     const val HOME = "home"
@@ -99,7 +101,7 @@ fun MainScreen() {
         }
     }
 
-    Box(Modifier.fillMaxSize().background(p.bg)) {
+    Box(Modifier.fillMaxSize().appBackground(p)) {
         Column(Modifier.fillMaxSize()) {
             NavHost(nav, startDestination = Routes.HOME, modifier = Modifier.weight(1f)) {
                 composable(Routes.HOME) { HomeScreen(navigator) }
@@ -126,8 +128,8 @@ fun MainScreen() {
 private fun AddButton(modifier: Modifier, onClick: () -> Unit) {
     val p = LocalPalette.current
     Box(
-        modifier.size(56.dp).shadow(12.dp, RoundedCornerShape(16.dp), ambientColor = p.accent, spotColor = p.accent)
-            .clip(RoundedCornerShape(16.dp)).background(p.accentContainer).border(1.dp, p.accent, RoundedCornerShape(16.dp))
+        modifier.size(56.dp).shadow(12.dp, p.shape(16.dp, HomeosTokens.CUT_MD), ambientColor = p.accent, spotColor = p.accent)
+            .clip(p.shape(16.dp, HomeosTokens.CUT_MD)).background(p.accentContainer).border(1.dp, p.accent, p.shape(16.dp, HomeosTokens.CUT_MD))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -151,10 +153,10 @@ private fun BottomBar(route: String, navigator: Navigator) {
         tabs.forEach { (target, label, icons) ->
             val on = route == target
             Column(
-                Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable { navigator.tab(target) },
+                Modifier.weight(1f).heightIn(min = 48.dp).clip(p.shape(12.dp)).clickable { navigator.tab(target) },
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Box(Modifier.clip(RoundedCornerShape(14.dp)).background(if (on) p.accentContainer else p.surface).padding(horizontal = 18.dp, vertical = 3.dp)) {
+                Box(Modifier.clip(p.shape(14.dp)).background(if (on) p.accentContainer else p.surface).padding(horizontal = 18.dp, vertical = 3.dp)) {
                     PhIcon(if (on) icons.second else icons.first, tint = if (on) p.accent else p.muted, size = 20.dp)
                 }
                 Text(stringResource(label), color = if (on) p.accent else p.muted, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp))

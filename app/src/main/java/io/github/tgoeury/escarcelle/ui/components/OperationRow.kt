@@ -81,7 +81,7 @@ fun OperationRow(item: Item<OperationData>, lookups: Lookups, onClick: () -> Uni
             Text(operationTitle(op, lookups), style = MaterialTheme.typography.bodyMedium, color = p.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Muted(meta, size = 12, maxLines = 1)
             if (item.syncError != null) {
-                Text(stringResource(R.string.sync_rejected, item.syncError), color = p.accentHigh, fontSize = 11.sp, maxLines = 2)
+                Text(stringResource(R.string.sync_rejected, item.syncError), color = p.alert, fontSize = 11.sp, maxLines = 2)
             }
         }
         Column(horizontalAlignment = Alignment.End) {

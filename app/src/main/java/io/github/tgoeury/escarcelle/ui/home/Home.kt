@@ -154,10 +154,10 @@ fun HomeScreen(nav: Navigator) {
                 val tooMuch = spent + planned > limit
                 ProgressBar(
                     if (limit > 0) spent.toFloat() / limit else 1f, Modifier.padding(top = 8.dp),
-                    color = if (spent > limit) p.accentHigh else p.accent,
+                    color = if (spent > limit) p.alert else p.accent,
                     marker = (Periods.elapsedDays(month, today) ?: 0).toFloat() / month.days,
                     planned = if (limit > 0) planned.toFloat() / limit else 0f,
-                    plannedColor = (if (tooMuch) p.accentHigh else p.accent).copy(alpha = 0.35f),
+                    plannedColor = (if (tooMuch) p.alert else p.accent).copy(alpha = 0.35f),
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Muted(
@@ -216,10 +216,10 @@ fun HomeScreen(nav: Navigator) {
                                 Text(
                                     if (over) stringResource(R.string.over_by, money.format(-status.remaining, false))
                                     else stringResource(R.string.left_amount, money.format(status.remaining, false)),
-                                    fontSize = 13.sp, color = if (status.state == LimitState.OK) p.muted else p.accentHigh,
+                                    fontSize = 13.sp, color = if (status.state == LimitState.OK) p.muted else p.alert,
                                 )
                             }
-                            ProgressBar(status.ratio, height = 4.dp, color = if (status.state == LimitState.EXCEEDED) p.accentHigh else p.accent,
+                            ProgressBar(status.ratio, height = 4.dp, color = if (status.state == LimitState.EXCEEDED) p.alert else p.accent,
                                 planned = status.plannedRatio)
                         }
                     }
@@ -246,10 +246,10 @@ private fun BigAmount(text: String) {
     val split = text.lastIndexOfAny(charArrayOf(',', '.'))
     Row(verticalAlignment = Alignment.Bottom) {
         if (split > 0 && text.length - split <= 6) {
-            Text(text.substring(0, split), style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "tnum"), color = p.text)
+            Text(text.substring(0, split), style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "tnum"), color = p.hero)
             Text(text.substring(split), style = MaterialTheme.typography.headlineMedium, color = p.muted, modifier = Modifier.padding(bottom = 6.dp))
         } else {
-            Text(text, style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "tnum"), color = p.text)
+            Text(text, style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "tnum"), color = p.hero)
         }
     }
 }

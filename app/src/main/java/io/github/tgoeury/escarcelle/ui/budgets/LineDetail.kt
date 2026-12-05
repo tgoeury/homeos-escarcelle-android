@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -61,6 +60,7 @@ import io.github.tgoeury.escarcelle.ui.components.Segmented
 import io.github.tgoeury.escarcelle.ui.components.rememberMoney
 import io.github.tgoeury.escarcelle.ui.lookupsFlow
 import io.github.tgoeury.escarcelle.ui.theme.LocalPalette
+import io.github.tgoeury.escarcelle.ui.theme.shape
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -110,7 +110,7 @@ fun LineDetailScreen(nav: Navigator, lineId: String) {
     ) {
         GhostButton(stringResource(R.string.tab_budgets), icon = R.drawable.ph_arrow_left, onClick = { nav.back() })
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(p.accentContainer), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(48.dp).clip(p.shape(14.dp)).background(p.accentContainer), contentAlignment = Alignment.Center) {
                 PhIcon(if (global) "ph-wallet" else line?.data?.icon, tint = p.onAccentContainer, size = 24.dp)
             }
             Column {
@@ -137,7 +137,7 @@ fun LineDetailScreen(nav: Navigator, lineId: String) {
                     Muted(stringResource(R.string.home_of, money.format(st.amount, false)), size = 14)
                 }
                 ProgressBar(
-                    st.ratio, height = 8.dp, color = if (st.state == LimitState.EXCEEDED) p.accentHigh else p.accent,
+                    st.ratio, height = 8.dp, color = if (st.state == LimitState.EXCEEDED) p.alert else p.accent,
                     marker = Periods.elapsedDays(st.window, today)?.let { it.toFloat() / st.window.days },
                     planned = st.plannedRatio,
                 )
@@ -150,7 +150,7 @@ fun LineDetailScreen(nav: Navigator, lineId: String) {
                         daysLeft > 0 -> stringResource(R.string.pace_ok, money.format(st.remaining / daysLeft, false))
                         else -> stringResource(R.string.left_amount, money.format(st.remaining, false))
                     },
-                    fontSize = 14.sp, color = if (st.state == LimitState.OK) p.muted else p.accentHigh,
+                    fontSize = 14.sp, color = if (st.state == LimitState.OK) p.muted else p.alert,
                 )
                 if (st.topup > 0) Muted(stringResource(R.string.limit_topup_included, money.format(st.topup, false)), size = 12)
                 if (st.planned > 0) Muted(stringResource(R.string.home_planned, money.format(st.planned, false)), size = 12)

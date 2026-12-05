@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
@@ -61,7 +60,10 @@ import io.github.tgoeury.escarcelle.ui.components.PhIcon
 import io.github.tgoeury.escarcelle.ui.components.SecondaryButton
 import io.github.tgoeury.escarcelle.ui.lookupsFlow
 import io.github.tgoeury.escarcelle.ui.rememberLocalNetworkAccess
+import io.github.tgoeury.escarcelle.ui.theme.HomeosTokens
 import io.github.tgoeury.escarcelle.ui.theme.LocalPalette
+import io.github.tgoeury.escarcelle.ui.theme.appBackground
+import io.github.tgoeury.escarcelle.ui.theme.shape
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -145,13 +147,13 @@ fun OnboardingScreen(link: PairLink?) {
     LaunchedEffect(link) { if (link != null && step == 0) withLocalNetwork { vm.pair(link.url, link.code) } }
 
     Column(
-        Modifier.fillMaxSize().background(p.bg).systemBarsPadding().imePadding().verticalScroll(rememberScrollState())
+        Modifier.fillMaxSize().appBackground(p).systemBarsPadding().imePadding().verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(28.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             repeat(3) { i ->
-                Box(Modifier.weight(1f).height(3.dp).clip(RoundedCornerShape(2.dp)).background(if (i <= step) p.accent else p.track))
+                Box(Modifier.weight(1f).height(3.dp).clip(p.shape(2.dp, 0.dp)).background(if (i <= step) p.accent else p.track))
             }
         }
         when (step) {
@@ -172,7 +174,7 @@ private fun ConnectStep(vm: OnboardingViewModel, withLocalNetwork: (() -> Unit) 
     var code by rememberSaveable { mutableStateOf("") }
 
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Box(Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)).background(p.accentContainer), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(56.dp).clip(p.shape(14.dp)).background(p.accentContainer), contentAlignment = Alignment.Center) {
             PhIcon(R.drawable.ph_wallet, tint = p.onAccentContainer, size = 28.dp)
         }
         Text(stringResource(R.string.onb_welcome_title), style = MaterialTheme.typography.headlineLarge, color = p.text)
@@ -214,7 +216,7 @@ private fun ConnectStep(vm: OnboardingViewModel, withLocalNetwork: (() -> Unit) 
                         PairError.LOCAL_NETWORK -> R.string.onb_error_local_network
                     },
                 ),
-                color = p.accentHigh, style = MaterialTheme.typography.bodyMedium,
+                color = p.alert, style = MaterialTheme.typography.bodyMedium,
             )
         }
         if (busy) {
@@ -242,7 +244,7 @@ private fun WhoStep(vm: OnboardingViewModel, lookups: Lookups) {
         lookups.activePersons.forEach { person ->
             val selected = person.id == lookups.me
             NCard(onClick = { vm.choose(person.id) }, modifier = Modifier.fillMaxWidth()
-                .then(if (selected) Modifier.border(1.dp, p.accent, RoundedCornerShape(8.dp)) else Modifier)) {
+                .then(if (selected) Modifier.border(1.dp, p.accent, p.shape(8.dp)) else Modifier)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Box(Modifier.size(16.dp).clip(CircleShape).border(1.5.dp, if (selected) p.accent else p.divider, CircleShape)
                         .padding(4.dp).clip(CircleShape).background(if (selected) p.accent else p.surface))
@@ -305,7 +307,7 @@ private fun SplitStep(vm: OnboardingViewModel, lookups: Lookups) {
 @Composable
 private fun SplitOption(label: String, sub: String, selected: Boolean, onClick: () -> Unit) {
     val p = LocalPalette.current
-    NCard(onClick = onClick, modifier = Modifier.fillMaxWidth().then(if (selected) Modifier.border(1.dp, p.accent, RoundedCornerShape(8.dp)) else Modifier)) {
+    NCard(onClick = onClick, modifier = Modifier.fillMaxWidth().then(if (selected) Modifier.border(1.dp, p.accent, p.shape(8.dp, HomeosTokens.CUT_LG)) else Modifier)) {
         Text(label, style = MaterialTheme.typography.bodyMedium, color = p.text)
         Muted(sub, size = 12)
     }

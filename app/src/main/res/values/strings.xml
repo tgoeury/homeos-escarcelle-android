@@ -294,6 +294,8 @@
     <string name="tab_home">Home</string>
     <string name="tab_insights">Insights</string>
     <string name="theme_dark">Dark</string>
+    <!-- Nom de la charte des services de la maison : identique dans toutes les langues. -->
+    <string name="theme_homeos" translatable="false">homeOS</string>
     <string name="theme_light">Light</string>
     <string name="theme_system">System</string>
     <string name="today">Today</string>

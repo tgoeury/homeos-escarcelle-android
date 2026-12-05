@@ -30,8 +30,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -41,7 +43,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.tgoeury.escarcelle.core.Money
 import io.github.tgoeury.escarcelle.ui.theme.LocalPalette
+import io.github.tgoeury.escarcelle.ui.theme.HomeosTokens
 import io.github.tgoeury.escarcelle.ui.theme.PhosphorIcons
+import io.github.tgoeury.escarcelle.ui.theme.ShareTechMono
+import io.github.tgoeury.escarcelle.ui.theme.shape
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -89,7 +94,7 @@ fun PhIcon(@DrawableRes res: Int, modifier: Modifier = Modifier, tint: Color = L
 fun IconTile(name: String?, size: Dp = 36.dp, accent: Boolean = false) {
     val p = LocalPalette.current
     Box(
-        Modifier.size(size).clip(RoundedCornerShape(8.dp)).background(if (accent) p.accentContainer else p.surface),
+        Modifier.size(size).clip(p.shape(8.dp)).background(if (accent) p.accentContainer else p.surface),
         contentAlignment = Alignment.Center,
     ) {
         PhIcon(name, tint = if (accent) p.onAccentContainer else p.muted, size = size / 2)
@@ -112,7 +117,7 @@ fun ProgressBar(
     val p = LocalPalette.current
     Box(modifier.fillMaxWidth().height(height + 8.dp), contentAlignment = Alignment.CenterStart) {
         Box(
-            Modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(height / 2)).background(p.track)
+            Modifier.fillMaxWidth().height(height).clip(p.shape(height / 2, 0.dp)).background(p.track)
                 .drawBehind {
                     val filled = fraction.coerceIn(0f, 1f)
                     val w = size.width * filled
@@ -125,7 +130,7 @@ fun ProgressBar(
             Box(
                 Modifier.fillMaxWidth().height(height + 8.dp).drawBehind {
                     val x = size.width * marker.coerceIn(0f, 1f)
-                    drawLine(if (p.isDark) Color(0xFFE4E7F5) else Color(0xFF3F424D), Offset(x, 0f), Offset(x, size.height), strokeWidth = 2.dp.toPx())
+                    drawLine(p.marker, Offset(x, 0f), Offset(x, size.height), strokeWidth = 2.dp.toPx())
                 },
             )
         }
@@ -136,13 +141,13 @@ fun ProgressBar(
 @Composable
 fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
     val p = LocalPalette.current
-    Row(modifier.clip(RoundedCornerShape(8.dp)).border(1.dp, p.divider, RoundedCornerShape(8.dp))) {
+    Row(modifier.clip(p.shape(8.dp)).border(1.dp, p.divider, p.shape(8.dp))) {
         options.forEachIndexed { index, (value, label) ->
             val on = value == selected
             if (index > 0) Box(Modifier.size(1.dp, 34.dp).background(p.divider))
             Box(
                 Modifier.clickable { onSelect(value) }
-                    .then(if (on) Modifier.border(1.dp, p.accent, RoundedCornerShape(if (index == 0) 8.dp else 0.dp)) else Modifier)
+                    .then(if (on) Modifier.border(1.dp, p.accent, if (p.hud) RectangleShape else RoundedCornerShape(if (index == 0) 8.dp else 0.dp)) else Modifier)
                     .heightIn(min = 34.dp).padding(horizontal = 12.dp, vertical = 7.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -158,12 +163,14 @@ fun AccentButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifie
     val p = LocalPalette.current
     val color = if (enabled) p.accent else p.accent.copy(alpha = 0.45f)
     Row(
-        modifier.heightIn(min = minHeight).clip(RoundedCornerShape(8.dp)).border(1.dp, color, RoundedCornerShape(8.dp))
+        modifier.heightIn(min = minHeight).clip(p.shape(8.dp)).border(1.dp, color, p.shape(8.dp))
+            .then(if (p.hud) Modifier.background(color) else Modifier)
             .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icon != null) PhIcon(icon, tint = color, size = 18.dp, modifier = Modifier.padding(end = 6.dp))
-        Text(text, color = color, style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp))
+        val content = if (p.hud) p.bg else color
+        if (icon != null) PhIcon(icon, tint = content, size = 18.dp, modifier = Modifier.padding(end = 6.dp))
+        Text(text, color = content, style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp))
     }
 }
 
@@ -171,7 +178,7 @@ fun AccentButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifie
 fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, @DrawableRes icon: Int? = null, color: Color = LocalPalette.current.text) {
     val p = LocalPalette.current
     Row(
-        modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(8.dp)).border(1.dp, p.divider, RoundedCornerShape(8.dp))
+        modifier.heightIn(min = 44.dp).clip(p.shape(8.dp)).border(1.dp, p.divider, p.shape(8.dp))
             .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -184,7 +191,7 @@ fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modi
 fun GhostButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, @DrawableRes icon: Int? = null) {
     val p = LocalPalette.current
     Row(
-        modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = 6.dp),
+        modifier.clip(p.shape(8.dp)).clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) PhIcon(icon, tint = p.accent, size = 16.dp, modifier = Modifier.padding(end = 6.dp))
@@ -196,11 +203,13 @@ fun GhostButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
 @Composable
 fun NCard(modifier: Modifier = Modifier, padding: PaddingValues = PaddingValues(16.dp), onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val p = LocalPalette.current
-    val shape = RoundedCornerShape(8.dp)
+    val shape = p.shape(8.dp, HomeosTokens.CUT_LG)
+    val stripe = p.cardStripe
     Column(
         modifier
-            .then(if (p.isDark) Modifier.border(BorderStroke(1.dp, Color(0xFF3F424D)), shape) else Modifier.shadow(2.dp, shape))
+            .then(p.cardBorder?.let { Modifier.border(BorderStroke(1.dp, it), shape) } ?: Modifier.shadow(2.dp, shape))
             .clip(shape).background(p.surface)
+            .then(if (stripe != null) Modifier.drawBehind { drawRect(stripe, size = Size(size.width, 2.dp.toPx())) } else Modifier)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(padding),
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -249,8 +258,8 @@ fun Muted(text: String, modifier: Modifier = Modifier, size: Int = 13, maxLines:
 fun ChoiceChip(label: String, selected: Boolean, onClick: () -> Unit, icon: String? = null) {
     val p = LocalPalette.current
     Row(
-        Modifier.clip(RoundedCornerShape(8.dp)).background(if (selected) p.accentContainer else Color.Transparent)
-            .border(1.dp, if (selected) p.accent else p.divider, RoundedCornerShape(8.dp))
+        Modifier.clip(p.shape(8.dp)).background(if (selected) p.accentContainer else Color.Transparent)
+            .border(1.dp, if (selected) p.accent else p.divider, p.shape(8.dp))
             .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -269,16 +278,19 @@ fun ToggleRow(label: String, sub: String?, checked: Boolean, onChange: (Boolean)
             if (sub != null) Muted(sub, size = 12)
         }
         Box(
-            Modifier.size(44.dp, 26.dp).clip(RoundedCornerShape(13.dp)).background(if (checked) p.accentContainer else Color.Transparent)
-                .border(1.dp, if (checked) p.accent else p.track, RoundedCornerShape(13.dp)).padding(3.dp),
+            Modifier.size(44.dp, 26.dp).clip(p.shape(13.dp, 5.dp)).background(if (checked) p.accentContainer else Color.Transparent)
+                .border(1.dp, if (checked) p.accent else p.track, p.shape(13.dp, 5.dp)).padding(3.dp),
             contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart,
         ) {
-            Box(Modifier.size(20.dp).clip(CircleShape).background(if (checked) p.accentHigh else p.muted))
+            Box(Modifier.size(20.dp).clip(if (p.hud) p.shape(0.dp, 4.dp) else CircleShape).background(if (checked) p.accentHigh else p.muted))
         }
     }
 }
 
 @Composable
 fun AmountLabel(text: String, modifier: Modifier = Modifier, color: Color = LocalPalette.current.text, size: Int = 14, weight: FontWeight = FontWeight.Normal) {
-    Text(text, modifier = modifier, color = color, style = MaterialTheme.typography.bodyMedium.copy(fontSize = size.sp, fontWeight = weight, fontFeatureSettings = "tnum"))
+    val base = MaterialTheme.typography.bodyMedium
+    // homeOS : montants en Share Tech Mono, chasse fixe (une seule graisse).
+    val family = if (LocalPalette.current.hud) ShareTechMono else base.fontFamily
+    Text(text, modifier = modifier, color = color, style = base.copy(fontFamily = family, fontSize = size.sp, fontWeight = weight, fontFeatureSettings = "tnum"))
 }

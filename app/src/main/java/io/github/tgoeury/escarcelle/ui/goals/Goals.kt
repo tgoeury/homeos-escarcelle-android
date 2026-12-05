@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -64,6 +63,7 @@ import io.github.tgoeury.escarcelle.ui.components.dayLabel
 import io.github.tgoeury.escarcelle.ui.components.rememberMoney
 import io.github.tgoeury.escarcelle.ui.lookupsFlow
 import io.github.tgoeury.escarcelle.ui.theme.LocalPalette
+import io.github.tgoeury.escarcelle.ui.theme.shape
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -155,7 +155,7 @@ fun GoalCard(view: GoalView, lookups: Lookups, onOpen: () -> Unit, onAdd: () -> 
                     pr.monthlyPace != null -> stringResource(R.string.goals_pace, money.format(pr.monthlyPace, false))
                     else -> stringResource(R.string.goals_left, money.format(pr.remaining, false))
                 },
-                fontSize = 13.sp, color = if (pr.overdue) p.accentHigh else p.muted, modifier = Modifier.weight(1f),
+                fontSize = 13.sp, color = if (pr.overdue) p.alert else p.muted, modifier = Modifier.weight(1f),
             )
             if (!pr.reached) GhostButton(stringResource(R.string.goals_add_money), icon = R.drawable.ph_plus, onClick = onAdd)
         }
@@ -169,7 +169,7 @@ fun Ticks(ratio: Float) {
     val filled = Math.round(ratio * 20)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         repeat(20) { i ->
-            Box(Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(2.dp)).background(if (i < filled) p.accent else p.track))
+            Box(Modifier.weight(1f).height(10.dp).clip(p.shape(2.dp, 0.dp)).background(if (i < filled) p.accent else p.track))
         }
     }
 }
@@ -207,7 +207,7 @@ fun GoalDetailScreen(nav: Navigator, goalId: String) {
                 AmountLabel((if (pair.first >= 0) "+" else "−") + money.format(Math.abs(pair.first)), color = if (pair.first >= 0) p.accentHigh else p.text)
                 if (!id.startsWith("op:")) {
                     PhIcon(R.drawable.ph_x, tint = p.faint, size = 16.dp,
-                        modifier = Modifier.padding(start = 8.dp).clip(RoundedCornerShape(4.dp)).clickable { vm.deleteEntry(id) })
+                        modifier = Modifier.padding(start = 8.dp).clip(p.shape(4.dp)).clickable { vm.deleteEntry(id) })
                 }
             }
         }

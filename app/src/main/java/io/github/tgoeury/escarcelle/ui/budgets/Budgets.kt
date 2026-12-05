@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -56,6 +55,7 @@ import io.github.tgoeury.escarcelle.ui.components.rememberMoney
 import io.github.tgoeury.escarcelle.ui.goals.GoalsList
 import io.github.tgoeury.escarcelle.ui.lookupsFlow
 import io.github.tgoeury.escarcelle.ui.theme.LocalPalette
+import io.github.tgoeury.escarcelle.ui.theme.shape
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -132,10 +132,10 @@ private fun SpendingView(calc: BudgetCalc, nav: Navigator) {
         }
     }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-        PhIcon(R.drawable.ph_caret_left, tint = p.muted, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { offset-- }.padding(8.dp))
+        PhIcon(R.drawable.ph_caret_left, tint = p.muted, modifier = Modifier.clip(p.shape(8.dp)).clickable { offset-- }.padding(8.dp))
         Text(periodLabel(period, window), color = p.text, style = MaterialTheme.typography.titleSmall)
         PhIcon(R.drawable.ph_caret_right, tint = if (offset < 0) p.muted else p.track,
-            modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(enabled = offset < 0) { offset++ }.padding(8.dp))
+            modifier = Modifier.clip(p.shape(8.dp)).clickable(enabled = offset < 0) { offset++ }.padding(8.dp))
     }
 
     // Synthèse : limites globales de cette période, sinon somme des lignes parentes.
@@ -152,7 +152,7 @@ private fun SpendingView(calc: BudgetCalc, nav: Navigator) {
             if (envelope != null) Muted(stringResource(R.string.home_of, money.format(envelope, false)), size = 14)
         }
         val planned = calc.planned(window, null, person)
-        if (envelope != null) ProgressBar(if (envelope > 0) consumed.toFloat() / envelope else 1f, color = if (consumed > envelope) p.accentHigh else p.accent,
+        if (envelope != null) ProgressBar(if (envelope > 0) consumed.toFloat() / envelope else 1f, color = if (consumed > envelope) p.alert else p.accent,
             planned = if (envelope > 0) planned.toFloat() / envelope else 0f)
         val over = (globals + lineStatuses.values.filterNotNull()).count { it.state == LimitState.EXCEEDED }
         Muted(
@@ -181,7 +181,7 @@ private fun SpendingView(calc: BudgetCalc, nav: Navigator) {
 private fun LineRow(line: Item<BudgetLineData>, status: LimitStatus?, consumed: Long, money: MoneyFormat, small: Boolean = false, onClick: () -> Unit) {
     val p = LocalPalette.current
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(vertical = 8.dp, horizontal = 4.dp),
+        Modifier.fillMaxWidth().clip(p.shape(8.dp)).clickable(onClick = onClick).padding(vertical = 8.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         IconTile(line.data.icon, size = if (small) 30.dp else 38.dp)
@@ -194,7 +194,7 @@ private fun LineRow(line: Item<BudgetLineData>, status: LimitStatus?, consumed: 
                 }
             }
             if (status != null) {
-                ProgressBar(status.ratio, height = 4.dp, color = if (status.state == LimitState.EXCEEDED) p.accentHigh else p.accent,
+                ProgressBar(status.ratio, height = 4.dp, color = if (status.state == LimitState.EXCEEDED) p.alert else p.accent,
                     planned = status.plannedRatio)
                 val trending = status.projected != null && status.projected > status.amount && status.consumed < status.amount
                 Text(
@@ -203,7 +203,7 @@ private fun LineRow(line: Item<BudgetLineData>, status: LimitStatus?, consumed: 
                         trending -> stringResource(R.string.left_amount, money.format(status.remaining, false)) + " · " + stringResource(R.string.trending_over)
                         else -> stringResource(R.string.left_amount, money.format(status.remaining, false))
                     },
-                    fontSize = 12.sp, color = if (status.state == LimitState.OK && !trending) p.muted else p.accentHigh,
+                    fontSize = 12.sp, color = if (status.state == LimitState.OK && !trending) p.muted else p.alert,
                 )
             }
         }

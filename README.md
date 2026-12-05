@@ -28,7 +28,8 @@ données du foyer. Ensuite, tout fonctionne hors ligne ; la synchronisation repr
 | `data/sync` | Moteur de synchronisation (dernière modification gagnante) et WorkManager |
 | `data/remote` | Client Retrofit de l'API |
 | `notify/` | Notifications calculées sur le téléphone (alertes de budget, objectifs, résumé hebdomadaire) |
-| `ui/` | Compose, thème Nocturne clair / sombre, écrans |
+| `ui/` | Compose, écrans ; thèmes Nocturne clair / sombre et homeOS (`ui/theme/Theme.kt`) |
+| `homeos/` | Copie de la charte graphique homeOS (jetons, polices woff2), posée par `sync.py` de `SmartHome/[prod] homeos_theme` : ne pas modifier ici |
 
 Langues : `res/values` (anglais, langue de repli) et `res/values-fr` (français). Choix de la
 langue dans les réglages de l'app ou d'Android.
@@ -56,6 +57,12 @@ Tests notables :
   # ici :
   ESCARCELLE_TEST_SERVER=http://127.0.0.1:18100 ./gradlew testDebugUnitTest
   ```
+
+Thème homeOS (Réglages › Thème, à côté de Système / Clair / Sombre) : reprend la charte
+« Cyberpunk-Neon » des services de la maison. Après une mise à jour de la charte (`sync.py`
+dans `SmartHome/[prod] homeos_theme`) : `python3 tools/import_homeos_fonts.py` (woff2 → TTF
+Android, nécessite `fonttools` et `brotli`), puis `HomeosThemeTest` indique les valeurs de
+`HomeosTokens` à reporter.
 
 Icônes : `python3 tools/import_icons.py` (liste dans le script). Police : sous-ensemble latin
 d'Inter (variable). Voir [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -55,7 +56,9 @@ import io.github.tgoeury.escarcelle.ui.components.PhIcon
 import io.github.tgoeury.escarcelle.ui.components.Segmented
 import io.github.tgoeury.escarcelle.ui.components.rememberDayFormat
 import io.github.tgoeury.escarcelle.ui.components.rememberMoney
+import io.github.tgoeury.escarcelle.ui.theme.HomeosTokens
 import io.github.tgoeury.escarcelle.ui.theme.LocalPalette
+import io.github.tgoeury.escarcelle.ui.theme.shape
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -99,7 +102,7 @@ fun EditorSheet(operationId: String?, preset: EditorPreset? = null, onDismiss: (
     }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = p.surface,
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)) {
+        shape = if (p.hud) CutCornerShape(topEnd = HomeosTokens.CUT_LG) else RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).navigationBarsPadding()
                 .padding(bottom = 20.dp),
@@ -169,14 +172,14 @@ private fun ScanButtons(vm: EditorViewModel) {
         androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
     ) { uri -> uri?.let { vm.scan(it, it.lastPathSegment) } }
     PhIcon(R.drawable.ph_camera, tint = p.accent, size = 22.dp, description = stringResource(R.string.scan_photo),
-        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable {
+        modifier = Modifier.clip(p.shape(8.dp)).clickable {
             val file = container.scanner.captureFile()
             val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.files", file)
             captureUri = uri
             runCatching { takePicture.launch(uri) }
         }.padding(8.dp))
     PhIcon(R.drawable.ph_receipt, tint = p.accent, size = 22.dp, description = stringResource(R.string.scan_file),
-        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { pickFile.launch(arrayOf("image/*", "application/pdf")) }.padding(8.dp))
+        modifier = Modifier.clip(p.shape(8.dp)).clickable { pickFile.launch(arrayOf("image/*", "application/pdf")) }.padding(8.dp))
 }
 
 @Composable
@@ -410,7 +413,7 @@ private fun Keypad(onKey: (Char) -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 row.forEach { key ->
                     Box(
-                        Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(8.dp)).clickable { onKey(key) },
+                        Modifier.weight(1f).height(46.dp).clip(p.shape(8.dp)).clickable { onKey(key) },
                         contentAlignment = Alignment.Center,
                     ) {
                         if (key == '⌫') PhIcon(R.drawable.ph_backspace, tint = p.text, size = 22.dp)

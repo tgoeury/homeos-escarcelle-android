@@ -16,7 +16,8 @@ import kotlinx.coroutines.flow.map
 
 private val Context.store: DataStore<Preferences> by preferencesDataStore(name = "escarcelle")
 
-enum class ThemeMode { SYSTEM, LIGHT, DARK }
+/** Thème de l'app : Nocturne (système, clair, sombre) ou charte homeOS des services de la maison. */
+enum class ThemeMode { SYSTEM, LIGHT, DARK, HOMEOS }
 
 /** Réglages du téléphone (A-13 : la personne est mémorisée, pas de connexion à refaire). */
 data class Settings(

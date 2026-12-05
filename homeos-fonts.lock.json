@@ -1,0 +1,25 @@
+{
+  "_doc": "TTF Android du thème homeOS, convertis depuis les woff2 de la charte (homeos/fonts, posés par sync.py) par tools/import_homeos_fonts.py. Ne pas modifier à la main.",
+  "fonts": {
+    "app/src/main/res/font/homeos_rajdhani_400.ttf": {
+      "from": "homeos/fonts/rajdhani-400.woff2",
+      "source_sha256": "759a9000e47b028799d7a4ca602634a7ac7adf415775df070a335d18d9b66f38",
+      "sha256": "109ede9682232f6379e2afefc2054b82d95fdc351c00b20e168aeba12ee2f88d"
+    },
+    "app/src/main/res/font/homeos_rajdhani_600.ttf": {
+      "from": "homeos/fonts/rajdhani-600.woff2",
+      "source_sha256": "433a7007e4747a02a790167a6efa2625855f013970ba49b9b739a5d3db8b2601",
+      "sha256": "806bd15e538d30225b07cc9aed3fcf35819528aa0e6b3821ceb71f3b1e39913f"
+    },
+    "app/src/main/res/font/homeos_rajdhani_700.ttf": {
+      "from": "homeos/fonts/rajdhani-700.woff2",
+      "source_sha256": "5b7e4a6f97163c2636724d4de90304fc895653dcfe64c67a7a22f26331ca5c5f",
+      "sha256": "3ddba859fa438d6a791e4ce40e6a7114d9bbfa83a483611fd3a97af97b5c78b6"
+    },
+    "app/src/main/res/font/homeos_share_tech_mono_400.ttf": {
+      "from": "homeos/fonts/share-tech-mono-400.woff2",
+      "source_sha256": "41e6b9f297f7d9a2df2aaa274092f76d2f72711a15ca455f7f4f4f92caf16b72",
+      "sha256": "530f81b21165af743d0437c1d0c0d962ce98c6e738b139b1ccf5d13713af6452"
+    }
+  }
+}
