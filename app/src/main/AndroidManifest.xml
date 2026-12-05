@@ -7,6 +7,8 @@
     <!-- Android 17+ : joindre le serveur du réseau local (192.168.x.x). -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Mise à jour de l'appli depuis le serveur (ADR-047) : PackageInstaller. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Photo d'un ticket par l'appareil photo du système (intent) : aucune permission caméra. -->
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
@@ -46,6 +48,14 @@
             android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
         </provider>
+
+        <!-- Mise à jour de l'appli (ADR-047) : statut de l'installeur, puis nettoyage après mise à jour. -->
+        <receiver android:name=".update.InstallReceiver" android:exported="false" />
+        <receiver android:name=".update.PackageReplacedReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Choix de langue par application sous Android 12 et moins (AppCompat). -->
         <service

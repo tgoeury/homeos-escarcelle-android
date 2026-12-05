@@ -37,13 +37,18 @@ class AppContainer(private val context: Context) {
     private val _syncing = MutableStateFlow(false)
     val syncing: StateFlow<Boolean> = _syncing
 
+    private val appHeader = BuildConfigInfo.appHeader(context)
+    val updater = io.github.tgoeury.escarcelle.update.Updater(context, this)
+    /** Écran à ouvrir demandé de l'extérieur (notification de mise à jour). */
+    val pendingRoute = MutableStateFlow<String?>(null)
+
     @Volatile private var token: String? = null
     @Volatile private var cached: Pair<String, EscarcelleApi>? = null
 
     fun api(url: String): EscarcelleApi {
         val key = ApiFactory.normalize(url)
         cached?.let { (u, api) -> if (u == key) return api }
-        return ApiFactory.create(key) { token }.also { cached = key to it }
+        return ApiFactory.create(key, appHeader) { token }.also { cached = key to it }
     }
 
     sealed interface PairResult {
@@ -226,8 +231,11 @@ class AppContainer(private val context: Context) {
         }.getOrNull()
     }
 
-    /** Après chaque synchro du worker : vérifications locales (notifications, ADR-020). */
-    suspend fun afterSync() = runCatching { notifier.check() }.let { }
+    /** Après chaque synchro du worker : notifications (ADR-020), mise à jour de l'appli (ADR-047). */
+    suspend fun afterSync() {
+        runCatching { notifier.check() }
+        runCatching { updater.backgroundCheck() }
+    }
 
     /** Oublie le serveur et efface toutes les données locales. */
     suspend fun reset() {

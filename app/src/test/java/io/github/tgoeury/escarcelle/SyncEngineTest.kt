@@ -45,6 +45,8 @@ class SyncEngineTest {
         override suspend fun getImport(id: String) = error("inutile")
         override suspend fun resolve(id: String, line: String, body: io.github.tgoeury.escarcelle.data.remote.Resolution) = error("inutile")
         override suspend fun createAll(id: String) = error("inutile")
+        override suspend fun appUpdate() = error("inutile")
+        override suspend fun downloadApk() = error("inutile")
     }
 
     private fun remote(id: String, name: String, at: Long, deleted: Boolean = false, entity: String? = "person") = RemoteItem(

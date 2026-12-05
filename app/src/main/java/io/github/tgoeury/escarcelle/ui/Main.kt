@@ -17,6 +17,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -87,6 +89,15 @@ fun MainScreen() {
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route ?: Routes.HOME
     val p = LocalPalette.current
+    // Écran demandé de l'extérieur (notification de mise à jour → Réglages).
+    val container = appContainer()
+    val pending by container.pendingRoute.collectAsState()
+    LaunchedEffect(pending) {
+        pending?.let {
+            navigator.go(it)
+            container.pendingRoute.value = null
+        }
+    }
 
     Box(Modifier.fillMaxSize().background(p.bg)) {
         Column(Modifier.fillMaxSize()) {

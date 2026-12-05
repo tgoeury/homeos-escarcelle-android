@@ -281,7 +281,7 @@
     <string name="status_to_confirm">to confirm</string>
     <string name="sync_done_at">Synced at %1$s</string>
     <string name="sync_errors">%1$d refused</string>
-    <string name="sync_incompatible">Server version not supported: update the app</string>
+    <string name="sync_incompatible">Server version not supported: update the app (Settings › App)</string>
     <string name="sync_never">Not synced yet</string>
     <string name="sync_now">Sync now</string>
     <string name="sync_pending">%1$d change(s) waiting to sync</string>
@@ -306,4 +306,32 @@
     <string name="type_out">Out</string>
     <string name="type_transfer">Transfer</string>
     <string name="yesterday">Yesterday</string>
+    <!-- Mise à jour de l'appli (ADR-047) -->
+    <string name="settings_app">App</string>
+    <string name="update_version">Version %1$s (%2$d)</string>
+    <string name="update_check">Check for updates</string>
+    <string name="update_checking">Checking…</string>
+    <string name="update_up_to_date">The app is up to date</string>
+    <string name="update_none">No version available on the server yet</string>
+    <string name="update_available">Version %1$s available</string>
+    <string name="update_notes">What\'s new</string>
+    <string name="update_install">Update</string>
+    <string name="update_downloading">Downloading… %1$d %%</string>
+    <string name="update_verifying">Checking the file…</string>
+    <string name="update_installing">Installing…</string>
+    <string name="update_retry">Try again</string>
+    <string name="update_err_unreachable">Server unreachable</string>
+    <string name="update_err_download">Download interrupted</string>
+    <string name="update_err_checksum">The downloaded file is corrupted</string>
+    <string name="update_err_package">This file is not a newer version of Escarcelle</string>
+    <string name="update_err_signature">This version is signed with a different key: it can\'t replace the installed app</string>
+    <string name="update_err_install">Installation failed</string>
+    <string name="update_permission_title">Allow updates</string>
+    <string name="update_permission_body">To install updates, Android asks you to allow Escarcelle to install apps. On the next screen, turn on “Allow from this source”, then come back.</string>
+    <string name="update_permission_open">Open settings</string>
+    <string name="notif_channel_updates">App updates</string>
+    <string name="update_notif_title">Escarcelle %1$s is available</string>
+    <string name="update_notif_text">Tap to update the app.</string>
+    <string name="update_installed_title">Escarcelle updated to %1$s</string>
+    <string name="update_installed_text">Tap to open the app.</string>
 </resources>

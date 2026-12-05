@@ -10,6 +10,9 @@ serveur Escarcelle du foyer dès qu'il est joignable (dépôt `homeos-escarcelle
 
 - APK de debug : artefact `escarcelle-debug` du workflow **Android** (chaque push).
 - APK release signé : attaché à la release GitHub de chaque tag `v*` (si le keystore est configuré).
+  Le serveur du foyer le copie et le propose aux téléphones (**Réglages › Application**,
+  ADR-047) ; un nouveau téléphone l'installe par le QR code du dashboard (Paramètres ›
+  Application Android).
 
 Android 10 (API 29) minimum. Première ouverture **sur le réseau de la maison** : l'app
 s'appaire au serveur (QR code du dashboard, ou adresse + code à 6 chiffres) et récupère les
@@ -62,3 +65,11 @@ d'Inter (variable). Voir [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 Secrets du dépôt GitHub : `ESC_KEYSTORE_BASE64` (keystore encodé en base64),
 `ESC_KEYSTORE_PASSWORD`, `ESC_KEY_ALIAS`, `ESC_KEY_PASSWORD`. Sans eux, le tag produit
 seulement l'APK de debug.
+
+La clé est celle des APK déjà installés : `~/.android/debug.keystore` du poste de
+développement (mot de passe `android`, alias `androiddebugkey`, ADR-047). La perdre oblige à
+réinstaller l'app sur chaque téléphone : la sauvegarder hors du poste.
+
+Publier une version : augmenter `versionCode` et `versionName`, puis `git tag vX.Y.Z` et
+`git push --tags`. La CI vérifie que le tag correspond à `versionName` et publie
+`escarcelle-vX.Y.Z.apk` et `escarcelle-vX.Y.Z.json` (version, sha256, taille).

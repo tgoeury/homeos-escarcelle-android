@@ -5,7 +5,9 @@ name: Android
 #   push / pull request    → tests unitaires (dont les vecteurs partagés avec le serveur),
 #                            lint, APK de debug en artefact
 #   tag v*                 → en plus, APK release signé publié dans la release GitHub, si le
-#                            dépôt fournit un keystore (secrets ESC_KEYSTORE_*, voir README)
+#                            dépôt fournit un keystore (secrets ESC_KEYSTORE_*, voir README),
+#                            avec escarcelle-vX.Y.Z.json (version, sha256, taille) : le serveur
+#                            copie les deux et les sert aux téléphones (ADR-047)
 
 on:
   push:
@@ -23,6 +25,9 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      # Les secrets ne sont pas lisibles dans un `if:` ; l'env d'une étape non plus dans son propre `if:`.
+      HAS_KEYSTORE: ${{ secrets.ESC_KEYSTORE_BASE64 != '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -50,7 +55,7 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
 
       - name: APK release signé
-        if: startsWith(github.ref, 'refs/tags/v') && env.ESC_KEYSTORE_BASE64 != ''
+        if: startsWith(github.ref, 'refs/tags/v') && env.HAS_KEYSTORE == 'true'
         env:
           ESC_KEYSTORE_BASE64: ${{ secrets.ESC_KEYSTORE_BASE64 }}
           ESC_KEYSTORE_PASSWORD: ${{ secrets.ESC_KEYSTORE_PASSWORD }}
@@ -59,9 +64,31 @@ jobs:
         run: |
           echo "$ESC_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
           ESC_KEYSTORE_FILE="$RUNNER_TEMP/release.jks" ./gradlew --no-daemon assembleRelease
-          mv app/build/outputs/apk/release/app-release.apk "escarcelle-${GITHUB_REF_NAME}.apk"
+          meta=app/build/outputs/apk/release/output-metadata.json
+          name=$(jq -r '.elements[0].versionName' "$meta")
+          code=$(jq -r '.elements[0].versionCode' "$meta")
+          # Le tag doit correspondre à la version : un versionCode oublié ne serait jamais proposé.
+          if [ "${GITHUB_REF_NAME%%-*}" != "v$name" ]; then
+            echo "::error::le tag $GITHUB_REF_NAME ne correspond pas à versionName $name (app/build.gradle.kts)"
+            exit 1
+          fi
+          apk="escarcelle-${GITHUB_REF_NAME}.apk"
+          mv app/build/outputs/apk/release/app-release.apk "$apk"
+          jq -n \
+            --arg id "$(jq -r '.applicationId' "$meta")" \
+            --argjson code "$code" \
+            --arg name "$name" \
+            --arg sha "$(sha256sum "$apk" | cut -d' ' -f1)" \
+            --argjson size "$(stat -c %s "$apk")" \
+            '{application_id: $id, version_code: $code, version_name: $name, sha256: $sha, size: $size}' \
+            > "escarcelle-${GITHUB_REF_NAME}.json"
+          cat "escarcelle-${GITHUB_REF_NAME}.json"
 
       - uses: softprops/action-gh-release@v2
         if: startsWith(github.ref, 'refs/tags/v') && hashFiles('escarcelle-*.apk') != ''
         with:
-          files: escarcelle-*.apk
+          files: |
+            escarcelle-*.apk
+            escarcelle-*.json
+          # Un tag vX.Y.Z-rc1 donne une pré-version, que le serveur ignore (releases/latest).
+          prerelease: ${{ contains(github.ref_name, '-') }}

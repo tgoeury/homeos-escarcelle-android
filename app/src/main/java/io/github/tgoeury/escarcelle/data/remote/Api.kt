@@ -19,6 +19,7 @@ import retrofit2.http.PUT
 import retrofit2.http.Part
 import retrofit2.http.Path
 import retrofit2.http.Query
+import retrofit2.http.Streaming
 import java.util.concurrent.TimeUnit
 
 /** Version du contrat d'API que cette app sait parler (ADR-025). */
@@ -32,6 +33,17 @@ data class Health(
     @SerialName("api_version") val apiVersion: Int,
     val revision: Long,
     @SerialName("public_url") val publicUrl: String? = null,
+)
+
+/** Dernière version de l'appli copiée sur le serveur (ADR-047). */
+@Serializable
+data class AppUpdateInfo(
+    @SerialName("version_code") val versionCode: Long,
+    @SerialName("version_name") val versionName: String,
+    val sha256: String,
+    val size: Long,
+    val notes: String = "",
+    @SerialName("published_at") val publishedAt: String? = null,
 )
 
 @Serializable
@@ -163,21 +175,29 @@ interface EscarcelleApi {
 
     @POST("api/v1/imports/{id}/create-all")
     suspend fun createAll(@Path("id") id: String): ImportDto
+
+    // Mise à jour de l'appli (ADR-047) : adresses stables, quelle que soit la version d'API.
+    @GET("api/v1/app/android")
+    suspend fun appUpdate(): AppUpdateInfo
+
+    @Streaming
+    @GET("api/v1/app/android/apk")
+    suspend fun downloadApk(): ResponseBody
 }
 
 object ApiFactory {
     /** Client court : sur le réseau local, un serveur qui ne répond pas en 3 s est absent. */
-    fun create(baseUrl: String, token: () -> String?): EscarcelleApi {
+    fun create(baseUrl: String, appVersion: String? = null, token: () -> String?): EscarcelleApi {
         val client = OkHttpClient.Builder()
             .connectTimeout(3, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .writeTimeout(60, TimeUnit.SECONDS)
             .addInterceptor { chain ->
-                val request = chain.request()
-                val t = token()
-                chain.proceed(
-                    if (t == null) request else request.newBuilder().header("Authorization", "Bearer $t").build(),
-                )
+                val builder = chain.request().newBuilder()
+                token()?.let { builder.header("Authorization", "Bearer $it") }
+                // Version de l'appli, affichée sur le dashboard (page Téléphones, ADR-047).
+                appVersion?.let { builder.header(APP_HEADER, it) }
+                chain.proceed(builder.build())
             }
             .build()
         return Retrofit.Builder()
@@ -187,6 +207,9 @@ object ApiFactory {
             .build()
             .create(EscarcelleApi::class.java)
     }
+
+    /** En-tête « android/<versionCode>/<versionName> » envoyé à chaque requête. */
+    const val APP_HEADER = "X-Escarcelle-App"
 
     /** Port du serveur Escarcelle quand l'adresse saisie n'en donne pas. */
     const val DEFAULT_PORT = 8100

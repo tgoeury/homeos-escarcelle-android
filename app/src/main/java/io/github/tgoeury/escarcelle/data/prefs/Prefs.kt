@@ -57,6 +57,8 @@ class Prefs(private val context: Context) {
         val defaultAccountId = stringPreferencesKey("default_account_id")
         val apiVersion = intPreferencesKey("api_version")
         val sentNotifications = stringSetPreferencesKey("sent_notifications")
+        val updateLastCheck = longPreferencesKey("update_last_check")
+        val updateNotifiedCode = longPreferencesKey("update_notified_code")
     }
 
     val settings: Flow<Settings> = context.store.data.map { p ->
@@ -117,6 +119,12 @@ class Prefs(private val context: Context) {
         val all = (it[K.sentNotifications].orEmpty() + keys).toList()
         it[K.sentNotifications] = all.takeLast(300).toSet()
     }
+
+    // ── Mise à jour de l'appli (ADR-047) ─────────────────────────────────────────────────
+    suspend fun updateLastCheck(): Long = context.store.data.first()[K.updateLastCheck] ?: 0L
+    suspend fun updateNotifiedCode(): Long = context.store.data.first()[K.updateNotifiedCode] ?: 0L
+    suspend fun setUpdateChecked(at: Long) = context.store.edit { it[K.updateLastCheck] = at }
+    suspend fun setUpdateNotified(versionCode: Long) = context.store.edit { it[K.updateNotifiedCode] = versionCode }
 
     /** Oublie le serveur et toutes les préférences (réinitialisation complète). */
     suspend fun clear() = context.store.edit { it.clear() }

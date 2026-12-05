@@ -30,6 +30,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         pairLink.value = PairLink.parse(intent?.dataString)
         val container = (application as EscarcelleApp).container
+        openRoute(intent)
         setContent {
             val settings by container.prefs.settings.collectAsState(initial = null)
             val current = settings
@@ -54,5 +55,15 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         PairLink.parse(intent.dataString)?.let { pairLink.value = it }
+        openRoute(intent)
+    }
+
+    /** Notification de mise à jour : ouvrir directement les Réglages. */
+    private fun openRoute(intent: Intent?) {
+        intent?.getStringExtra(EXTRA_ROUTE)?.let { (application as EscarcelleApp).container.pendingRoute.value = it }
+    }
+
+    companion object {
+        const val EXTRA_ROUTE = "io.github.tgoeury.escarcelle.ROUTE"
     }
 }

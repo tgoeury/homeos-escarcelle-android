@@ -281,7 +281,7 @@
     <string name="status_to_confirm">à confirmer</string>
     <string name="sync_done_at">Synchronisé à %1$s</string>
     <string name="sync_errors">%1$d refusée(s)</string>
-    <string name="sync_incompatible">Version du serveur non prise en charge : mettez l’app à jour</string>
+    <string name="sync_incompatible">Version du serveur non prise en charge : mettez l’app à jour (Réglages › Application)</string>
     <string name="sync_never">Jamais synchronisé</string>
     <string name="sync_now">Synchroniser</string>
     <string name="sync_pending">%1$d modification(s) à synchroniser</string>
@@ -306,4 +306,32 @@
     <string name="type_out">Sortie</string>
     <string name="type_transfer">Virement</string>
     <string name="yesterday">Hier</string>
+    <!-- Mise à jour de l'appli (ADR-047) -->
+    <string name="settings_app">Application</string>
+    <string name="update_version">Version %1$s (%2$d)</string>
+    <string name="update_check">Rechercher une mise à jour</string>
+    <string name="update_checking">Vérification…</string>
+    <string name="update_up_to_date">L’app est à jour</string>
+    <string name="update_none">Aucune version disponible sur le serveur</string>
+    <string name="update_available">Version %1$s disponible</string>
+    <string name="update_notes">Nouveautés</string>
+    <string name="update_install">Mettre à jour</string>
+    <string name="update_downloading">Téléchargement… %1$d %%</string>
+    <string name="update_verifying">Vérification du fichier…</string>
+    <string name="update_installing">Installation…</string>
+    <string name="update_retry">Réessayer</string>
+    <string name="update_err_unreachable">Serveur injoignable</string>
+    <string name="update_err_download">Téléchargement interrompu</string>
+    <string name="update_err_checksum">Le fichier téléchargé est corrompu</string>
+    <string name="update_err_package">Ce fichier n’est pas une version plus récente d’Escarcelle</string>
+    <string name="update_err_signature">Cette version est signée avec une autre clé : elle ne peut pas remplacer l’app installée</string>
+    <string name="update_err_install">Installation refusée</string>
+    <string name="update_permission_title">Autoriser les mises à jour</string>
+    <string name="update_permission_body">Pour installer les mises à jour, Android demande d’autoriser Escarcelle à installer des applis. Sur l’écran suivant, activez « Autoriser cette source », puis revenez.</string>
+    <string name="update_permission_open">Ouvrir les réglages</string>
+    <string name="notif_channel_updates">Mises à jour de l’app</string>
+    <string name="update_notif_title">Escarcelle %1$s est disponible</string>
+    <string name="update_notif_text">Touchez pour mettre à jour l’app.</string>
+    <string name="update_installed_title">Escarcelle mise à jour en %1$s</string>
+    <string name="update_installed_text">Touchez pour ouvrir l’app.</string>
 </resources>

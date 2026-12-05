@@ -30,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.os.LocaleListCompat
@@ -42,19 +43,24 @@ import io.github.tgoeury.escarcelle.data.model.AccountData
 import io.github.tgoeury.escarcelle.data.model.Entity
 import io.github.tgoeury.escarcelle.data.model.PersonData
 import io.github.tgoeury.escarcelle.data.prefs.ThemeMode
+import io.github.tgoeury.escarcelle.data.remote.AppUpdateInfo
 import io.github.tgoeury.escarcelle.ui.Lookups
 import io.github.tgoeury.escarcelle.ui.Navigator
 import io.github.tgoeury.escarcelle.ui.Routes
 import io.github.tgoeury.escarcelle.ui.appViewModel
+import io.github.tgoeury.escarcelle.ui.components.AccentButton
 import io.github.tgoeury.escarcelle.ui.components.Avatar
 import io.github.tgoeury.escarcelle.ui.components.GhostButton
 import io.github.tgoeury.escarcelle.ui.components.Muted
 import io.github.tgoeury.escarcelle.ui.components.PhIcon
+import io.github.tgoeury.escarcelle.ui.components.ProgressBar
 import io.github.tgoeury.escarcelle.ui.components.SecondaryButton
 import io.github.tgoeury.escarcelle.ui.components.Segmented
 import io.github.tgoeury.escarcelle.ui.components.ToggleRow
 import io.github.tgoeury.escarcelle.ui.lookupsFlow
 import io.github.tgoeury.escarcelle.ui.theme.LocalPalette
+import io.github.tgoeury.escarcelle.update.UpdateError
+import io.github.tgoeury.escarcelle.update.UpdateState
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
@@ -78,6 +84,13 @@ class SettingsViewModel(private val c: AppContainer) : ViewModel() {
     fun setNotifications(budget: Boolean? = null, goals: Boolean? = null, weekly: Boolean? = null) =
         viewModelScope.launch { c.prefs.setNotifications(budget, goals, weekly) }
     fun syncNow() = viewModelScope.launch { c.syncNow() }
+
+    // Mise à jour de l'appli (ADR-047) : dans la portée de l'appli, pour survivre à la sortie de l'écran.
+    val update = c.updater.state
+    fun checkUpdate() = c.scope.launch { c.updater.check() }
+    fun installUpdate(info: AppUpdateInfo) = c.scope.launch { c.updater.downloadAndInstall(info) }
+    fun canInstall() = c.updater.canInstall()
+    fun unknownSourcesIntent() = c.updater.unknownSourcesIntent()
     fun switchPerson() = viewModelScope.launch { c.prefs.setOnboarded(false) }
     fun reset() = viewModelScope.launch { c.reset() }
 }
@@ -189,7 +202,7 @@ fun SettingsScreen(nav: Navigator) {
             }
             SecondaryButton(stringResource(R.string.settings_reset), icon = R.drawable.ph_trash, color = p.accentHigh, onClick = { confirmReset = true })
         }
-        Muted("Escarcelle ${BuildConfigInfo.versionName(androidx.compose.ui.platform.LocalContext.current)}", size = 12)
+        UpdateSection(vm)
     }
 
     editPerson?.let { (id, data) ->
@@ -283,6 +296,99 @@ fun TextDialog(title: String, initial: String, onDismiss: () -> Unit, extra: (@C
         confirmButton = { TextButton(enabled = text.isNotBlank(), onClick = { onSave(text.trim()) }) { Text(stringResource(R.string.action_save)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
+}
+
+/** Version installée et mise à jour depuis le serveur (ADR-047). */
+@Composable
+private fun UpdateSection(vm: SettingsViewModel) {
+    val p = LocalPalette.current
+    val context = LocalContext.current
+    val state by vm.update.collectAsState()
+    // Version à installer une fois l'autorisation « sources inconnues » accordée.
+    var awaitingPermission by remember { mutableStateOf<AppUpdateInfo?>(null) }
+    var explain by remember { mutableStateOf(false) }
+    val unknownSources = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        val info = awaitingPermission
+        awaitingPermission = null
+        if (info != null && vm.canInstall()) vm.installUpdate(info)
+    }
+    fun start(info: AppUpdateInfo) {
+        if (vm.canInstall()) {
+            vm.installUpdate(info)
+        } else {
+            awaitingPermission = info
+            explain = true
+        }
+    }
+
+    Section(stringResource(R.string.settings_app)) {
+        Text(
+            stringResource(R.string.update_version, BuildConfigInfo.versionName(context), BuildConfigInfo.versionCode(context)),
+            color = p.text, style = MaterialTheme.typography.bodyMedium,
+        )
+        val checkButton: @Composable () -> Unit = {
+            SecondaryButton(stringResource(R.string.update_check), icon = R.drawable.ph_arrow_clockwise, onClick = { vm.checkUpdate() })
+        }
+        when (val st = state) {
+            UpdateState.Idle -> checkButton()
+            UpdateState.Checking -> Muted(stringResource(R.string.update_checking), size = 12)
+            UpdateState.UpToDate -> {
+                Muted(stringResource(R.string.update_up_to_date), size = 12)
+                checkButton()
+            }
+            UpdateState.NoneOnServer -> {
+                Muted(stringResource(R.string.update_none), size = 12)
+                checkButton()
+            }
+            is UpdateState.Available -> {
+                Text(stringResource(R.string.update_available, st.info.versionName), color = p.accent, style = MaterialTheme.typography.bodyMedium)
+                if (st.info.notes.isNotBlank()) {
+                    Muted(stringResource(R.string.update_notes), size = 12)
+                    Muted(st.info.notes, size = 12, maxLines = 12)
+                }
+                AccentButton(stringResource(R.string.update_install), icon = R.drawable.ph_download_simple, onClick = { start(st.info) })
+            }
+            is UpdateState.Downloading -> {
+                Muted(stringResource(R.string.update_downloading, (st.progress * 100).toInt()), size = 12)
+                ProgressBar(st.progress)
+            }
+            is UpdateState.Verifying -> Muted(stringResource(R.string.update_verifying), size = 12)
+            is UpdateState.Installing -> Muted(stringResource(R.string.update_installing), size = 12)
+            is UpdateState.Failed -> {
+                val reason = stringResource(
+                    when (st.error) {
+                        UpdateError.UNREACHABLE -> R.string.update_err_unreachable
+                        UpdateError.DOWNLOAD -> R.string.update_err_download
+                        UpdateError.CHECKSUM -> R.string.update_err_checksum
+                        UpdateError.PACKAGE -> R.string.update_err_package
+                        UpdateError.SIGNATURE -> R.string.update_err_signature
+                        UpdateError.INSTALL -> R.string.update_err_install
+                    },
+                )
+                Text(reason + (st.detail?.let { " ($it)" } ?: ""), color = p.accentHigh, style = MaterialTheme.typography.bodySmall)
+                val info = st.info
+                if (info != null && st.error != UpdateError.SIGNATURE) {
+                    SecondaryButton(stringResource(R.string.update_retry), icon = R.drawable.ph_arrow_clockwise, onClick = { start(info) })
+                } else {
+                    checkButton()
+                }
+            }
+        }
+    }
+
+    if (explain) {
+        AlertDialog(
+            onDismissRequest = { explain = false; awaitingPermission = null },
+            title = { Text(stringResource(R.string.update_permission_title)) },
+            text = { Text(stringResource(R.string.update_permission_body)) },
+            confirmButton = {
+                TextButton(onClick = { explain = false; unknownSources.launch(vm.unknownSourcesIntent()) }) {
+                    Text(stringResource(R.string.update_permission_open))
+                }
+            },
+            dismissButton = { TextButton(onClick = { explain = false; awaitingPermission = null }) { Text(stringResource(R.string.action_cancel)) } },
+        )
+    }
 }
 
 @Composable
