@@ -1,22 +1,31 @@
 package io.github.tgoeury.escarcelle
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
+import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.toDrawable
 import androidx.lifecycle.lifecycleScope
+import io.github.tgoeury.escarcelle.data.prefs.Settings
 import io.github.tgoeury.escarcelle.ui.MainScreen
 import io.github.tgoeury.escarcelle.ui.onboarding.OnboardingScreen
 import io.github.tgoeury.escarcelle.ui.onboarding.PairLink
@@ -49,12 +58,38 @@ class MainActivity : AppCompatActivity() {
                         else -> {
                             // Appairé avant Android 17, ou permission retirée depuis : la redemander,
                             // sinon la synchronisation échoue sans explication.
-                            val withLocalNetwork = rememberLocalNetworkAccess()
-                            LaunchedEffect(Unit) { withLocalNetwork { lifecycleScope.launch { container.syncNow() } } }
+                            // Puis l'autorisation de notifier (Android 13+) : sans elle, alertes de budget
+                            // et résumé hebdomadaire sont abandonnés sans bruit (ADR-020).
+                            val askNotifications = rememberNotificationAccess(current) { container.scope.launch { container.notifyNow() } }
+                            val withLocalNetwork = rememberLocalNetworkAccess(onDenied = askNotifications)
+                            LaunchedEffect(Unit) {
+                                withLocalNetwork {
+                                    lifecycleScope.launch { container.syncNow() }
+                                    askNotifications()
+                                }
+                            }
                             MainScreen()
                         }
                     }
                 }
+            }
+        }
+    }
+
+    /**
+     * Demande POST_NOTIFICATIONS si une notification est activée et que la permission manque.
+     * Les interrupteurs des réglages sont actifs par défaut : sans cette demande, la permission
+     * n'était sollicitée qu'en les réactivant à la main, et aucune notification ne partait.
+     */
+    @Composable
+    private fun rememberNotificationAccess(settings: Settings, onGranted: () -> Unit): () -> Unit {
+        val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) onGranted() }
+        val wanted = settings.notifyBudget || settings.notifyGoals || settings.notifyWeekly
+        return remember(launcher, wanted) {
+            {
+                val missing = Build.VERSION.SDK_INT >= 33 &&
+                    ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                if (wanted && missing) launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         }
     }

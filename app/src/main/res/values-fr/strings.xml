@@ -214,7 +214,6 @@
     <string name="over_by">Dépassé de %1$s</string>
     <string name="pace_ok">%1$s par jour pour rester dans les clous.</string>
     <string name="pace_over">%1$s au-dessus de la limite, à %2$d jours de la fin.</string>
-    <string name="pace_trending">À ce rythme : environ %1$s, soit %2$s de trop.</string>
     <string name="period_custom">Période personnalisée</string>
     <string name="period_custom_short">Dates…</string>
     <string name="period_month">Mois</string>

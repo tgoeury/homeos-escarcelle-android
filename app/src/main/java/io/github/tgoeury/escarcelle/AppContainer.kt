@@ -18,6 +18,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import okhttp3.MediaType.Companion.toMediaType
@@ -29,7 +30,12 @@ class AppContainer(private val context: Context) {
     val scope = CoroutineScope(SupervisorJob())
     val database = AppDatabase.create(context)
     val prefs = Prefs(context)
-    val repository = Repository(database.docs(), prefs) { SyncScheduler.soon(context) }
+    val repository = Repository(database.docs(), prefs) {
+        SyncScheduler.soon(context)
+        // Les alertes se calculent sur les données locales (ADR-020) : pas besoin d'attendre que
+        // le worker de synchro, soumis au réseau, passe.
+        scope.launch { notifyNow() }
+    }
     private val engine = SyncEngine(DaoSyncStore(database.docs()))
     val scanner = io.github.tgoeury.escarcelle.ocr.Scanner(context)
     private val attachmentsDir = java.io.File(context.filesDir, "attachments").apply { mkdirs() }
@@ -231,9 +237,14 @@ class AppContainer(private val context: Context) {
         }.getOrNull()
     }
 
+    /** Calcule et envoie les notifications dues (alertes, objectifs, résumé hebdomadaire). */
+    suspend fun notifyNow() {
+        runCatching { notifier.check() }.onFailure { Log.w("Escarcelle", "notifications", it) }
+    }
+
     /** Après chaque synchro du worker : notifications (ADR-020), mise à jour de l'appli (ADR-047). */
     suspend fun afterSync() {
-        runCatching { notifier.check() }
+        notifyNow()
         runCatching { updater.backgroundCheck() }
     }
 

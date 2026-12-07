@@ -214,7 +214,6 @@
     <string name="over_by">Over by %1$s</string>
     <string name="pace_ok">%1$s a day keeps you on track.</string>
     <string name="pace_over">%1$s over the limit with %2$d days to go.</string>
-    <string name="pace_trending">At this pace you\'ll reach about %1$s, %2$s over.</string>
     <string name="period_custom">Custom period</string>
     <string name="period_custom_short">Dates…</string>
     <string name="period_month">Month</string>

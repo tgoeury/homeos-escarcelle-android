@@ -127,13 +127,17 @@ fun MainScreen() {
 @Composable
 private fun AddButton(modifier: Modifier, onClick: () -> Unit) {
     val p = LocalPalette.current
+    // En homeOS, accentContainer est translucide (--hos-cyan-dim) : le bouton flotterait au-dessus
+    // du contenu sans le masquer. Il prend donc le fond plein du .btn-primary homeOS du web.
+    val fill = if (p.hud) p.accent else p.accentContainer
+    val tint = if (p.hud) p.bg else p.onAccentContainer
     Box(
         modifier.size(56.dp).shadow(12.dp, p.shape(16.dp, HomeosTokens.CUT_MD), ambientColor = p.accent, spotColor = p.accent)
-            .clip(p.shape(16.dp, HomeosTokens.CUT_MD)).background(p.accentContainer).border(1.dp, p.accent, p.shape(16.dp, HomeosTokens.CUT_MD))
+            .clip(p.shape(16.dp, HomeosTokens.CUT_MD)).background(fill).border(1.dp, p.accent, p.shape(16.dp, HomeosTokens.CUT_MD))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        PhIcon(R.drawable.ph_plus, tint = p.onAccentContainer, size = 24.dp, description = stringResource(R.string.action_add))
+        PhIcon(R.drawable.ph_plus, tint = tint, size = 24.dp, description = stringResource(R.string.action_add))
     }
 }
 

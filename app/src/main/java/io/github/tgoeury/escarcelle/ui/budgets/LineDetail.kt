@@ -145,8 +145,6 @@ fun LineDetailScreen(nav: Navigator, lineId: String) {
                 Text(
                     when {
                         st.state == LimitState.EXCEEDED -> stringResource(R.string.pace_over, money.format(-st.remaining, false), daysLeft)
-                        st.projected != null && st.projected > st.amount && st.consumed < st.amount && daysLeft > 0 ->
-                            stringResource(R.string.pace_trending, money.format(st.projected, false), money.format(st.projected - st.amount, false))
                         daysLeft > 0 -> stringResource(R.string.pace_ok, money.format(st.remaining / daysLeft, false))
                         else -> stringResource(R.string.left_amount, money.format(st.remaining, false))
                     },

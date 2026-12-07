@@ -23,6 +23,8 @@ import io.github.tgoeury.escarcelle.ui.BudgetCalc
 import io.github.tgoeury.escarcelle.ui.Lookups
 import io.github.tgoeury.escarcelle.ui.goals.goalViews
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
@@ -46,7 +48,12 @@ class Notifier(private val context: Context, private val repo: Repository, priva
     private fun allowed(): Boolean = Build.VERSION.SDK_INT < 33 ||
         ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
-    suspend fun check(today: LocalDate = LocalDate.now(), now: LocalTime = LocalTime.now()) {
+    /** Calculs concurrents (saisie + worker) : un seul à la fois, sinon une alerte partirait deux fois. */
+    private val lock = Mutex()
+
+    suspend fun check(today: LocalDate = LocalDate.now(), now: LocalTime = LocalTime.now()) = lock.withLock { checkLocked(today, now) }
+
+    private suspend fun checkLocked(today: LocalDate, now: LocalTime) {
         val settings = prefs.current()
         if (!settings.onboarded || !allowed()) return
         channels()
@@ -88,15 +95,27 @@ class Notifier(private val context: Context, private val repo: Repository, priva
                 }
             }
         }
-        if (settings.notifyWeekly && today.dayOfWeek == DayOfWeek.SUNDAY && now.hour >= 19) {
-            val week = Periods.windowFor(PeriodType.WEEK, today)
-            val month = Periods.windowFor(PeriodType.MONTH, today)
-            val envelope = calc.monthlyEnvelope(today)
+        val sunday = weeklySummaryDay(today, now)
+        if (settings.notifyWeekly && sunday != null) {
+            val week = Periods.windowFor(PeriodType.WEEK, sunday)
+            val month = Periods.windowFor(PeriodType.MONTH, sunday)
+            val envelope = calc.monthlyEnvelope(sunday)
             val text = context.getString(R.string.notif_weekly_text, money(calc.consumption(week)), money(calc.consumption(month))) +
                 (envelope?.let { (spent, limit) -> " " + context.getString(R.string.notif_weekly_budget, (spent * 100 / limit.coerceAtLeast(1)).toInt()) } ?: "")
             send("w:${week.start}", summary, context.getString(R.string.notif_weekly_title), text)
         }
         if (fresh.isNotEmpty()) prefs.markNotified(fresh)
+    }
+
+    /**
+     * Dimanche dont le résumé est dû : le jour même à partir de 19 h, ou en rattrapage le lundi.
+     * Le worker périodique peut être différé par la mise en veille du téléphone : limité au seul
+     * dimanche soir, le résumé était perdu si aucun passage n'avait lieu avant minuit.
+     */
+    private fun weeklySummaryDay(today: LocalDate, now: LocalTime): LocalDate? = when {
+        today.dayOfWeek == DayOfWeek.SUNDAY && now.hour >= 19 -> today
+        today.dayOfWeek == DayOfWeek.MONDAY -> today.minusDays(1)
+        else -> null
     }
 
     @android.annotation.SuppressLint("MissingPermission")
