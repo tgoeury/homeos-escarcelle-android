@@ -114,6 +114,18 @@ data class StatementLineDto(
     @SerialName("operation_id") val operationId: String? = null,
     val candidates: List<String> = emptyList(),
     @SerialName("suggested_line_id") val suggestedLineId: String? = null,
+    /** Doublons proposés (ADR-052), dans l'ordre de [candidates] ; absent d'un serveur < 0.12. */
+    @SerialName("candidate_details") val candidateDetails: List<CandidateDto> = emptyList(),
+)
+
+/** Opération déjà saisie qui pourrait être la ligne du relevé. */
+@Serializable
+data class CandidateDto(
+    val id: String,
+    val date: String? = null,
+    val origin: String? = null,
+    val amount: Long = 0,
+    @SerialName("budget_line_id") val budgetLineId: String? = null,
 )
 
 @Serializable

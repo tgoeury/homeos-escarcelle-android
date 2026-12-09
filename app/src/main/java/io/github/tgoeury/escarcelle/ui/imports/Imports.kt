@@ -36,6 +36,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.tgoeury.escarcelle.AppContainer
 import io.github.tgoeury.escarcelle.R
+import io.github.tgoeury.escarcelle.data.remote.CandidateDto
 import io.github.tgoeury.escarcelle.data.remote.ImportDto
 import io.github.tgoeury.escarcelle.data.remote.Resolution
 import io.github.tgoeury.escarcelle.data.remote.StatementLineDto
@@ -240,11 +241,25 @@ private fun LineCard(d: ImportDto, line: StatementLineDto, lookups: Lookups, vm:
                 GhostButton(stringResource(R.string.imports_undo), onClick = { vm.resolve(d.id, line.id, Resolution("new")) })
             else -> {
                 if (line.status == "to_confirm") {
-                    line.candidates.forEach { candidate ->
-                        GhostButton(stringResource(R.string.imports_is_this), icon = R.drawable.ph_check, onClick = {
-                            vm.resolve(d.id, line.id, Resolution("confirm", operationId = candidate))
-                        })
+                    // Confirmer fusionne : la saisie garde sa ligne, prend le montant du relevé (ADR-052).
+                    val details = line.candidateDetails.ifEmpty { line.candidates.map { CandidateDto(it) } }
+                    details.forEachIndexed { i, c ->
+                        val parts = listOfNotNull(
+                            c.date?.let { dayLabel(LocalDate.parse(it)) },
+                            if (c.amount != 0L && c.amount != Math.abs(line.amount)) {
+                                money.format(c.amount) + " → " + money.format(Math.abs(line.amount))
+                            } else null,
+                            lookups.line(c.budgetLineId)?.data?.name,
+                        )
+                        val text = stringResource(R.string.imports_merge, c.origin ?: "?", parts.joinToString(" · "))
+                        val merge: () -> Unit = { vm.resolve(d.id, line.id, Resolution("confirm", operationId = c.id)) }
+                        if (i == 0) {
+                            AccentButton(text, onClick = merge, modifier = Modifier.fillMaxWidth(), icon = R.drawable.ph_check)
+                        } else {
+                            GhostButton(text, icon = R.drawable.ph_check, onClick = merge)
+                        }
                     }
+                    Muted(stringResource(R.string.imports_not_duplicate), size = 11)
                 }
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     (lookups.ordered("expense") + if (line.amount > 0) lookups.ordered("income") else emptyList()).forEach { l ->
