@@ -13,8 +13,8 @@ android {
         applicationId = "io.github.tgoeury.escarcelle"
         minSdk = 29 // Android 10 (ADR-006)
         targetSdk = 37
-        versionCode = 13
-        versionName = "0.13.0"
+        versionCode = 14
+        versionName = "0.14.0"
     }
 
     buildTypes {

@@ -116,6 +116,20 @@ data class StatementLineDto(
     @SerialName("suggested_line_id") val suggestedLineId: String? = null,
     /** Doublons proposés (ADR-052), dans l'ordre de [candidates] ; absent d'un serveur < 0.12. */
     @SerialName("candidate_details") val candidateDetails: List<CandidateDto> = emptyList(),
+    /** Factures et abonnements que la ligne pourrait régler, la plus probable d'abord. */
+    @SerialName("bill_candidates") val billCandidates: List<String> = emptyList(),
+    @SerialName("bill_details") val billDetails: List<BillCandidateDto> = emptyList(),
+)
+
+/** Facture ou abonnement due et non payée sur la période de la ligne du relevé. */
+@Serializable
+data class BillCandidateDto(
+    val id: String,
+    val name: String,
+    val amount: Long = 0,
+    val estimated: Boolean = false,
+    val due: String? = null,
+    @SerialName("budget_line_id") val budgetLineId: String? = null,
 )
 
 /** Opération déjà saisie qui pourrait être la ligne du relevé. */
@@ -170,6 +184,8 @@ data class LineResolution(
     @SerialName("operation_id") val operationId: String? = null,
     @SerialName("budget_line_id") val budgetLineId: String? = null,
     val shared: Boolean? = null,
+    /** Action « bill » : la facture ou l'abonnement que la ligne règle. */
+    @SerialName("recurring_id") val recurringId: String? = null,
 )
 
 @Serializable
@@ -206,6 +222,9 @@ interface EscarcelleApi {
 
     @POST("api/v1/imports/{id}/lines/{line}/resolve")
     suspend fun resolve(@Path("id") id: String, @Path("line") line: String, @Body body: Resolution): StatementLineDto
+
+    @POST("api/v1/imports/{id}/rescan")
+    suspend fun rescan(@Path("id") id: String): ImportDto
 
     @POST("api/v1/imports/{id}/resolve")
     suspend fun resolveMany(@Path("id") id: String, @Body body: BatchResolution): ImportDto

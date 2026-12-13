@@ -48,6 +48,7 @@ import androidx.lifecycle.viewModelScope
 import io.github.tgoeury.escarcelle.AppContainer
 import io.github.tgoeury.escarcelle.R
 import io.github.tgoeury.escarcelle.data.remote.BatchResolution
+import io.github.tgoeury.escarcelle.data.remote.BillCandidateDto
 import io.github.tgoeury.escarcelle.data.remote.CandidateDto
 import io.github.tgoeury.escarcelle.data.remote.ImportDto
 import io.github.tgoeury.escarcelle.data.remote.LineResolution
@@ -128,19 +129,40 @@ class ImportsViewModel(private val c: AppContainer) : ViewModel() {
             .onFailure { error.value = it.message; offline.value = it is java.io.IOException }
         c.syncNow() // les opérations créées ou fusionnées arrivent sur le téléphone
     }
+
+    /** « Analyser à nouveau » : doublons, factures et lignes de budget des lignes à revoir. */
+    fun rescan(importId: String, onDone: () -> Unit) = viewModelScope.launch {
+        val api = c.currentApi() ?: return@launch
+        error.value = null
+        runCatching { api.rescan(importId) }
+            .onSuccess { detail.value = it; onDone() }
+            .onFailure { error.value = it.message; offline.value = it is java.io.IOException }
+    }
 }
 
-/** Action choisie pour une ligne à revoir : « confirm:<opération> », « create », « personal », « ignored ». */
+/**
+ * Action choisie pour une ligne à revoir : « confirm:<opération> », « bill:<facture> »,
+ * « create », « personal », « ignored ». La ligne de budget sert à « create » et à une facture
+ * hors budget.
+ */
 private data class Draft(val action: String, val budgetLineId: String?)
 
 private fun defaultDraft(line: StatementLineDto): Draft = Draft(
-    action = line.candidates.firstOrNull()?.let { "confirm:$it" } ?: "create",
+    action = line.candidates.firstOrNull()?.let { "confirm:$it" }
+        ?: line.billCandidates.firstOrNull()?.let { "bill:$it" }
+        ?: "create",
     budgetLineId = line.suggestedLineId,
 )
 
 private fun Draft.toResolution(lineId: String): LineResolution {
-    val (act, op) = action.split(":", limit = 2).let { it[0] to it.getOrNull(1) }
-    return LineResolution(lineId, act, operationId = op, budgetLineId = budgetLineId.takeIf { act == "create" })
+    val (act, target) = action.split(":", limit = 2).let { it[0] to it.getOrNull(1) }
+    return LineResolution(
+        lineId,
+        act,
+        operationId = target.takeIf { act == "confirm" },
+        recurringId = target.takeIf { act == "bill" },
+        budgetLineId = budgetLineId.takeIf { act == "create" || act == "bill" },
+    )
 }
 
 @Composable
@@ -249,6 +271,9 @@ fun ImportDetailScreen(nav: Navigator, importId: String) {
             Muted(d.counts.entries.map { (k, v) -> "$v ${statusLabel(k)}" }.joinToString(" · "), size = 12)
             val open = d.lines.filter { it.status == "new" || it.status == "to_confirm" }
             if (open.isNotEmpty()) {
+                GhostButton(stringResource(R.string.imports_rescan), icon = R.drawable.ph_arrow_clockwise, onClick = {
+                    vm.rescan(d.id) { drafts.clear(); checked.clear() }
+                })
                 Muted(stringResource(R.string.imports_review_help), size = 12)
                 val all = open.all { checked[it.id] == true }
                 GhostButton(
@@ -348,8 +373,21 @@ private fun LineCard(
                 onDraft(draft.copy(action = "confirm:${c.id}"))
             }
         }
+        // Fusionner avec une facture crée son paiement pour la période, sur sa ligne de budget.
+        val bills = line.billDetails.ifEmpty { line.billCandidates.map { BillCandidateDto(it, "?") } }
+        bills.forEach { b ->
+            val parts = listOfNotNull(
+                money.format(b.amount) + if (b.estimated) " (" + stringResource(R.string.imports_estimated) + ")" else "",
+                b.due?.let { stringResource(R.string.imports_due_on, dayLabel(LocalDate.parse(it))) },
+                lookups.line(b.budgetLineId)?.data?.name,
+            )
+            ActionOption(stringResource(R.string.imports_merge_bill, b.name, parts.joinToString(" · ")), draft.action == "bill:${b.id}") {
+                onDraft(draft.copy(action = "bill:${b.id}"))
+            }
+        }
         ActionOption(stringResource(R.string.imports_create_entry), draft.action == "create") { onDraft(draft.copy(action = "create")) }
-        if (draft.action == "create") {
+        val offBudgetBill = bills.any { draft.action == "bill:${it.id}" && it.budgetLineId == null }
+        if (draft.action == "create" || offBudgetBill) {
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(start = 40.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 (lookups.ordered("expense") + if (line.amount > 0) lookups.ordered("income") else emptyList()).forEach { l ->
                     ChoiceChip(l.data.name, draft.budgetLineId == l.id, { onDraft(draft.copy(budgetLineId = l.id)) }, icon = l.data.icon)
