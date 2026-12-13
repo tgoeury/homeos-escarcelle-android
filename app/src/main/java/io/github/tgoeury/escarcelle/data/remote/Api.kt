@@ -143,6 +143,15 @@ data class ImportDto(
     @SerialName("to_review") val toReview: Int = 0,
     val lines: List<StatementLineDto> = emptyList(),
     val duplicate: Boolean = false,
+    /** Réponse de « Enregistrer la sélection » : lignes enregistrées et refusées (motif). */
+    val saved: Int = 0,
+    val refused: List<RefusedLineDto> = emptyList(),
+)
+
+@Serializable
+data class RefusedLineDto(
+    @SerialName("line_id") val lineId: String? = null,
+    val message: String,
 )
 
 @Serializable
@@ -152,6 +161,19 @@ data class Resolution(
     @SerialName("budget_line_id") val budgetLineId: String? = null,
     val shared: Boolean? = null,
 )
+
+/** Décision prise sur une ligne cochée à la revue, envoyée en lot avec les autres. */
+@Serializable
+data class LineResolution(
+    @SerialName("line_id") val lineId: String,
+    val action: String,
+    @SerialName("operation_id") val operationId: String? = null,
+    @SerialName("budget_line_id") val budgetLineId: String? = null,
+    val shared: Boolean? = null,
+)
+
+@Serializable
+data class BatchResolution(val lines: List<LineResolution>)
 
 interface EscarcelleApi {
     @GET("health")
@@ -185,8 +207,8 @@ interface EscarcelleApi {
     @POST("api/v1/imports/{id}/lines/{line}/resolve")
     suspend fun resolve(@Path("id") id: String, @Path("line") line: String, @Body body: Resolution): StatementLineDto
 
-    @POST("api/v1/imports/{id}/create-all")
-    suspend fun createAll(@Path("id") id: String): ImportDto
+    @POST("api/v1/imports/{id}/resolve")
+    suspend fun resolveMany(@Path("id") id: String, @Body body: BatchResolution): ImportDto
 
     // Mise à jour de l'appli (ADR-047) : adresses stables, quelle que soit la version d'API.
     @GET("api/v1/app/android")

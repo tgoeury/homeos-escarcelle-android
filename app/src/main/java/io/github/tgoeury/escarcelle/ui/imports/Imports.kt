@@ -4,40 +4,53 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.tgoeury.escarcelle.AppContainer
 import io.github.tgoeury.escarcelle.R
+import io.github.tgoeury.escarcelle.data.remote.BatchResolution
 import io.github.tgoeury.escarcelle.data.remote.CandidateDto
 import io.github.tgoeury.escarcelle.data.remote.ImportDto
+import io.github.tgoeury.escarcelle.data.remote.LineResolution
 import io.github.tgoeury.escarcelle.data.remote.Resolution
 import io.github.tgoeury.escarcelle.data.remote.StatementLineDto
 import io.github.tgoeury.escarcelle.ui.Lookups
@@ -54,11 +67,12 @@ import io.github.tgoeury.escarcelle.ui.components.dayLabel
 import io.github.tgoeury.escarcelle.ui.components.rememberMoney
 import io.github.tgoeury.escarcelle.ui.lookupsFlow
 import io.github.tgoeury.escarcelle.ui.theme.LocalPalette
+import io.github.tgoeury.escarcelle.ui.theme.shape
+import java.time.LocalDate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.time.LocalDate
 
 /** Relevés (A-12) : l'analyse se fait sur le serveur, la revue demande donc d'être à la maison. */
 class ImportsViewModel(private val c: AppContainer) : ViewModel() {
@@ -99,11 +113,34 @@ class ImportsViewModel(private val c: AppContainer) : ViewModel() {
         c.syncNow() // l'opération créée arrive sur le téléphone
     }
 
-    fun createAll(importId: String) = viewModelScope.launch {
+    /** Enregistre d'un coup les lignes cochées ; renvoie les lignes refusées (restent cochées). */
+    fun save(importId: String, choices: List<LineResolution>, onDone: (Set<String>) -> Unit) = viewModelScope.launch {
         val api = c.currentApi() ?: return@launch
-        runCatching { api.createAll(importId) }.onSuccess { detail.value = it }.onFailure { error.value = it.message }
-        c.syncNow()
+        error.value = null
+        runCatching { api.resolveMany(importId, BatchResolution(choices)) }
+            .onSuccess { res ->
+                detail.value = res
+                error.value = res.refused.takeIf { it.isNotEmpty() }?.joinToString("\n") { r ->
+                    (res.lines.firstOrNull { it.id == r.lineId }?.label ?: "?") + " : " + r.message
+                }
+                onDone(res.refused.mapNotNull { it.lineId }.toSet())
+            }
+            .onFailure { error.value = it.message; offline.value = it is java.io.IOException }
+        c.syncNow() // les opérations créées ou fusionnées arrivent sur le téléphone
     }
+}
+
+/** Action choisie pour une ligne à revoir : « confirm:<opération> », « create », « personal », « ignored ». */
+private data class Draft(val action: String, val budgetLineId: String?)
+
+private fun defaultDraft(line: StatementLineDto): Draft = Draft(
+    action = line.candidates.firstOrNull()?.let { "confirm:$it" } ?: "create",
+    budgetLineId = line.suggestedLineId,
+)
+
+private fun Draft.toResolution(lineId: String): LineResolution {
+    val (act, op) = action.split(":", limit = 2).let { it[0] to it.getOrNull(1) }
+    return LineResolution(lineId, act, operationId = op, budgetLineId = budgetLineId.takeIf { act == "create" })
 }
 
 @Composable
@@ -192,23 +229,63 @@ fun ImportDetailScreen(nav: Navigator, importId: String) {
     val vm = appViewModel(key = "import-$importId") { ImportsViewModel(it) }
     val imp by vm.detail.collectAsState()
     val offline by vm.offline.collectAsState()
+    val error by vm.error.collectAsState()
     val lookups by vm.lookups.collectAsState()
     val p = LocalPalette.current
     val money = rememberMoney(lookups.household.currency)
+    // Revue : chaque ligne garde son action choisie ; seules les lignes cochées sont enregistrées.
+    val drafts = remember(importId) { mutableStateMapOf<String, Draft>() }
+    val checked = remember(importId) { mutableStateMapOf<String, Boolean>() }
     LaunchedEffect(importId) { vm.load(importId) }
-    Column(
-        Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 48.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        GhostButton(stringResource(R.string.imports_title), icon = R.drawable.ph_arrow_left, onClick = { nav.back() })
-        if (offline) Muted(stringResource(R.string.imports_offline), size = 13)
-        val d = imp ?: return@Column
-        Text(d.filename, style = MaterialTheme.typography.headlineSmall, color = p.text)
-        Muted(d.counts.entries.map { (k, v) -> "$v ${statusLabel(k)}" }.joinToString(" · "), size = 12)
-        if ((d.counts["new"] ?: 0) > 0) {
-            AccentButton(stringResource(R.string.imports_create_all), icon = R.drawable.ph_check, modifier = Modifier.fillMaxWidth(), onClick = { vm.createAll(d.id) })
+    Box(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 112.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            GhostButton(stringResource(R.string.imports_title), icon = R.drawable.ph_arrow_left, onClick = { nav.back() })
+            if (offline) Muted(stringResource(R.string.imports_offline), size = 13)
+            val d = imp ?: return@Column
+            Text(d.filename, style = MaterialTheme.typography.headlineSmall, color = p.text)
+            Muted(d.counts.entries.map { (k, v) -> "$v ${statusLabel(k)}" }.joinToString(" · "), size = 12)
+            val open = d.lines.filter { it.status == "new" || it.status == "to_confirm" }
+            if (open.isNotEmpty()) {
+                Muted(stringResource(R.string.imports_review_help), size = 12)
+                val all = open.all { checked[it.id] == true }
+                GhostButton(
+                    stringResource(if (all) R.string.imports_select_none else R.string.imports_select_all),
+                    icon = R.drawable.ph_check,
+                    onClick = { open.forEach { checked[it.id] = !all } },
+                )
+            }
+            error?.let { Text(stringResource(R.string.imports_refused_lines, it), color = p.accentHigh, fontSize = 13.sp) }
+            d.lines.forEach { line ->
+                LineCard(
+                    d, line, lookups, vm, money,
+                    draft = drafts[line.id] ?: defaultDraft(line),
+                    checked = checked[line.id] == true,
+                    onDraft = { drafts[line.id] = it; checked[line.id] = true },
+                    onCheck = { checked[line.id] = it },
+                )
+            }
         }
-        d.lines.forEach { line -> LineCard(d, line, lookups, vm, money) }
+        val d = imp
+        val selected = d?.lines.orEmpty().filter { (it.status == "new" || it.status == "to_confirm") && checked[it.id] == true }
+        if (d != null && d.lines.any { it.status == "new" || it.status == "to_confirm" }) {
+            AccentButton(
+                stringResource(R.string.imports_save_selected, selected.size),
+                icon = R.drawable.ph_check,
+                enabled = selected.isNotEmpty(),
+                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(p.bg)
+                    .navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp),
+                onClick = {
+                    val choices = selected.map { (drafts[it.id] ?: defaultDraft(it)).toResolution(it.id) }
+                    vm.save(d.id, choices) { refused ->
+                        checked.keys.retainAll(refused)
+                        drafts.keys.retainAll(refused)
+                    }
+                },
+            )
+        }
     }
 }
 
@@ -225,55 +302,74 @@ private fun statusLabel(status: String): String = stringResource(
 )
 
 @Composable
-private fun LineCard(d: ImportDto, line: StatementLineDto, lookups: Lookups, vm: ImportsViewModel, money: io.github.tgoeury.escarcelle.ui.components.MoneyFormat) {
+private fun LineCard(
+    d: ImportDto,
+    line: StatementLineDto,
+    lookups: Lookups,
+    vm: ImportsViewModel,
+    money: io.github.tgoeury.escarcelle.ui.components.MoneyFormat,
+    draft: Draft,
+    checked: Boolean,
+    onDraft: (Draft) -> Unit,
+    onCheck: (Boolean) -> Unit,
+) {
     val p = LocalPalette.current
-    var chosen by remember(line.id) { mutableStateOf(line.suggestedLineId) }
+    val open = line.status == "new" || line.status == "to_confirm"
     NCard(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (open) {
+                Checkbox(
+                    checked = checked,
+                    onCheckedChange = onCheck,
+                    colors = CheckboxDefaults.colors(checkedColor = p.accent, uncheckedColor = p.muted, checkmarkColor = p.bg),
+                )
+            }
             Column(Modifier.weight(1f)) {
                 Text(line.label, fontSize = 13.sp, color = p.text)
                 Muted(dayLabel(LocalDate.parse(line.date)) + " · " + statusLabel(line.status), size = 11)
             }
             AmountLabel(money.signed(line.amount, line.amount > 0), color = if (line.amount > 0) p.accentHigh else p.text)
         }
-        when (line.status) {
-            "matched", "created", "personal", "ignored" ->
-                GhostButton(stringResource(R.string.imports_undo), onClick = { vm.resolve(d.id, line.id, Resolution("new")) })
-            else -> {
-                if (line.status == "to_confirm") {
-                    // Confirmer fusionne : la saisie garde sa ligne, prend le montant du relevé (ADR-052).
-                    val details = line.candidateDetails.ifEmpty { line.candidates.map { CandidateDto(it) } }
-                    details.forEachIndexed { i, c ->
-                        val parts = listOfNotNull(
-                            c.date?.let { dayLabel(LocalDate.parse(it)) },
-                            if (c.amount != 0L && c.amount != Math.abs(line.amount)) {
-                                money.format(c.amount) + " → " + money.format(Math.abs(line.amount))
-                            } else null,
-                            lookups.line(c.budgetLineId)?.data?.name,
-                        )
-                        val text = stringResource(R.string.imports_merge, c.origin ?: "?", parts.joinToString(" · "))
-                        val merge: () -> Unit = { vm.resolve(d.id, line.id, Resolution("confirm", operationId = c.id)) }
-                        if (i == 0) {
-                            AccentButton(text, onClick = merge, modifier = Modifier.fillMaxWidth(), icon = R.drawable.ph_check)
-                        } else {
-                            GhostButton(text, icon = R.drawable.ph_check, onClick = merge)
-                        }
-                    }
-                    Muted(stringResource(R.string.imports_not_duplicate), size = 11)
-                }
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    (lookups.ordered("expense") + if (line.amount > 0) lookups.ordered("income") else emptyList()).forEach { l ->
-                        ChoiceChip(l.data.name, chosen == l.id, { chosen = l.id }, icon = l.data.icon)
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    GhostButton(stringResource(R.string.imports_create), icon = R.drawable.ph_plus, onClick = {
-                        vm.resolve(d.id, line.id, Resolution("create", budgetLineId = chosen))
-                    })
-                    GhostButton(stringResource(R.string.status_personal), onClick = { vm.resolve(d.id, line.id, Resolution("personal")) })
-                    GhostButton(stringResource(R.string.imports_ignore), onClick = { vm.resolve(d.id, line.id, Resolution("ignored")) })
+        if (!open) {
+            GhostButton(stringResource(R.string.imports_undo), onClick = { vm.resolve(d.id, line.id, Resolution("new")) })
+            return@NCard
+        }
+        // Confirmer fusionne : la saisie garde sa ligne, prend le montant du relevé (ADR-052).
+        val details = line.candidateDetails.ifEmpty { line.candidates.map { CandidateDto(it) } }
+        details.forEach { c ->
+            val parts = listOfNotNull(
+                c.date?.let { dayLabel(LocalDate.parse(it)) },
+                if (c.amount != 0L && c.amount != Math.abs(line.amount)) {
+                    money.format(c.amount) + " → " + money.format(Math.abs(line.amount))
+                } else null,
+                lookups.line(c.budgetLineId)?.data?.name,
+            )
+            ActionOption(stringResource(R.string.imports_merge, c.origin ?: "?", parts.joinToString(" · ")), draft.action == "confirm:${c.id}") {
+                onDraft(draft.copy(action = "confirm:${c.id}"))
+            }
+        }
+        ActionOption(stringResource(R.string.imports_create_entry), draft.action == "create") { onDraft(draft.copy(action = "create")) }
+        if (draft.action == "create") {
+            Row(Modifier.horizontalScroll(rememberScrollState()).padding(start = 40.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                (lookups.ordered("expense") + if (line.amount > 0) lookups.ordered("income") else emptyList()).forEach { l ->
+                    ChoiceChip(l.data.name, draft.budgetLineId == l.id, { onDraft(draft.copy(budgetLineId = l.id)) }, icon = l.data.icon)
                 }
             }
         }
+        ActionOption(stringResource(R.string.status_personal), draft.action == "personal") { onDraft(draft.copy(action = "personal")) }
+        ActionOption(stringResource(R.string.imports_ignore), draft.action == "ignored") { onDraft(draft.copy(action = "ignored")) }
+    }
+}
+
+/** Une action possible pour la ligne (bouton radio) : la choisir coche la ligne. */
+@Composable
+private fun ActionOption(text: String, selected: Boolean, onSelect: () -> Unit) {
+    val p = LocalPalette.current
+    Row(
+        Modifier.fillMaxWidth().clip(p.shape(8.dp)).selectable(selected = selected, role = Role.RadioButton, onClick = onSelect),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = null, colors = RadioButtonDefaults.colors(selectedColor = p.accent, unselectedColor = p.muted), modifier = Modifier.padding(12.dp))
+        Text(text, fontSize = 13.sp, color = if (selected) p.text else p.muted)
     }
 }
