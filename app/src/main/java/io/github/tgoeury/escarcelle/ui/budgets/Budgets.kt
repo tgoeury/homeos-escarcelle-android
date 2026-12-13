@@ -168,9 +168,7 @@ private fun SpendingView(calc: BudgetCalc, nav: Navigator) {
             lookups.children(line.id).forEach { child ->
                 val st = calc.limitsOf(child.id, person).firstOrNull { it.period == period }?.let { calc.status(it, day) }
                 val c = calc.consumption(window, child.id, person)
-                if (st != null || c != 0L) {
-                    Row(Modifier.padding(start = 24.dp)) { LineRow(child, st, c, money, small = true) { nav.go(Routes.line(child.id)) } }
-                }
+                Row(Modifier.padding(start = 24.dp)) { LineRow(child, st, c, money, small = true) { nav.go(Routes.line(child.id)) } }
             }
         }
     }
