@@ -22,7 +22,6 @@
     <string name="app_name">Escarcelle</string>
     <string name="balance_owes_you">%1$s vous doit %2$s</string>
     <string name="balance_settle">Solder</string>
-    <string name="balance_square">Vous êtes quittes</string>
     <string name="balance_you_owe">Vous devez %2$s à %1$s</string>
     <string name="bills_active">Active</string>
     <string name="bills_add">Ajouter une échéance</string>
@@ -106,7 +105,6 @@
     <string name="home_planned">%1$s à venir</string>
     <string name="home_recent">Dernières opérations</string>
     <string name="home_set_budgets">Définir les budgets du mois</string>
-    <string name="home_share_of_spending">%1$d %% des dépenses</string>
     <string name="home_spent">%1$s dépensés</string>
     <string name="home_spent_month">Dépensé ensemble ce mois-ci</string>
     <string name="home_upcoming_bills">Prochaines échéances</string>
@@ -341,4 +339,17 @@
     <string name="update_notif_text">Touchez pour mettre à jour l’app.</string>
     <string name="update_installed_title">Escarcelle mise à jour en %1$s</string>
     <string name="update_installed_text">Touchez pour ouvrir l’app.</string>
+    <string name="home_accounts">Comptes</string>
+    <string name="home_set_balances">Indiquer le solde de vos comptes</string>
+    <string name="home_calibrated_on">recalé le %1$s</string>
+    <string name="account_adjust_balance">Ajuster au solde de la banque</string>
+    <string name="account_balance_hint">Indiquez le solde affiché par votre banque à une date. Escarcelle y ajoute les opérations du compte datées après.</string>
+    <string name="account_balance_gap">Escarcelle calculait %1$s au %2$s : écart de %3$s</string>
+    <string name="account_balance_current">%1$s · recalé le %2$s</string>
+    <string name="account_balance_clear">Retirer</string>
+    <string name="account_balance_date">Date</string>
+    <string name="field_balance">Solde</string>
+    <string name="limit_spread">Appliquer aux autres périodes</string>
+    <string name="limit_spread_hint">Enregistre aussi les limites mensuelle, trimestrielle et annuelle au prorata (×3, ×12…), en remplaçant leurs montants.</string>
+    <string name="budgets_total">Total</string>
 </resources>

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
@@ -61,6 +62,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 
 data class HomeUi(
@@ -101,6 +103,8 @@ class HomeViewModel(private val c: AppContainer) : ViewModel() {
         c.repository.save(Entity.SETTLEMENT, SettlementData(from, to, amount, LocalDate.now().toString()), SettlementData.serializer())
     }
 }
+
+private val dayMonth: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM")
 
 @Composable
 fun HomeScreen(nav: Navigator) {
@@ -174,26 +178,26 @@ fun HomeScreen(nav: Navigator) {
             }
         }
 
-        // Part de chacun et équilibre
-        if (lookups.activePersons.size >= 2) {
-            val spentTotal = calc.consumption(month).coerceAtLeast(1)
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // Comptes (solde depuis le dernier recalage) et équilibre entre personnes
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            SectionTitle(stringResource(R.string.home_accounts))
+            val accounts = calc.accountBalances()
+            if (accounts.isEmpty()) {
+                GhostButton(stringResource(R.string.home_set_balances), onClick = { nav.go(Routes.SETTINGS) })
+            }
+            accounts.chunked(2).forEach { pair ->
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    lookups.activePersons.take(2).forEach { person ->
-                        val share = calc.shareOf(person.id, month)
+                    pair.forEach { account ->
                         NCard(Modifier.weight(1f)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                val (bg, _) = lookups.personColors(person.id, p)
-                                Box(Modifier.padding(2.dp)) { Avatar("", if (person.id == lookups.me) p.accent else p.muted, bg, size = 8.dp) }
-                                Muted(person.data.name, size = 11)
-                            }
-                            AmountLabel(money.format(share, showCents = false), size = 18, weight = FontWeight.Medium)
-                            Muted(stringResource(R.string.home_share_of_spending, (share * 100 / spentTotal).toInt()), size = 12)
+                            Muted(account.name, size = 11)
+                            AmountLabel(money.format(account.balance), size = 18, weight = FontWeight.Medium)
+                            Muted(stringResource(R.string.home_calibrated_on, account.balanceDate.format(dayMonth)), size = 12)
                         }
                     }
+                    if (pair.size == 1) Spacer(Modifier.weight(1f))
                 }
-                BalanceRow(calc, ui, vm)
             }
+            if (lookups.activePersons.size >= 2) BalanceRow(calc, ui, vm)
         }
 
         // Lignes à surveiller
@@ -262,20 +266,18 @@ private fun BalanceRow(calc: BudgetCalc, ui: HomeUi, vm: HomeViewModel) {
     val me = lookups.me ?: return
     val partner = lookups.others().firstOrNull() ?: return
     val mine = calc.balances(ui.settlements)[me] ?: 0
+    if (Math.abs(mine) < 1) return
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
             when {
-                Math.abs(mine) < 1 -> stringResource(R.string.balance_square)
                 mine > 0 -> stringResource(R.string.balance_owes_you, partner.data.name, money.format(mine))
                 else -> stringResource(R.string.balance_you_owe, partner.data.name, money.format(-mine))
             },
             color = p.muted, fontSize = 13.sp, modifier = Modifier.weight(1f),
         )
-        if (Math.abs(mine) >= 1) {
-            GhostButton(stringResource(R.string.balance_settle), onClick = {
-                if (mine > 0) vm.settle(partner.id, me, mine) else vm.settle(me, partner.id, -mine)
-            })
-        }
+        GhostButton(stringResource(R.string.balance_settle), onClick = {
+            if (mine > 0) vm.settle(partner.id, me, mine) else vm.settle(me, partner.id, -mine)
+        })
     }
 }
 

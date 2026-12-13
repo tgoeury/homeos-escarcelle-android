@@ -1,5 +1,6 @@
 package io.github.tgoeury.escarcelle
 
+import io.github.tgoeury.escarcelle.core.Accounts
 import io.github.tgoeury.escarcelle.core.Allocation
 import io.github.tgoeury.escarcelle.core.Balance
 import io.github.tgoeury.escarcelle.core.Budget
@@ -9,6 +10,7 @@ import io.github.tgoeury.escarcelle.core.Kind
 import io.github.tgoeury.escarcelle.core.Limit
 import io.github.tgoeury.escarcelle.core.Line
 import io.github.tgoeury.escarcelle.core.Money
+import io.github.tgoeury.escarcelle.core.Movement
 import io.github.tgoeury.escarcelle.core.Operation
 import io.github.tgoeury.escarcelle.core.PeriodType
 import io.github.tgoeury.escarcelle.core.Periods
@@ -42,9 +44,9 @@ class DomainVectorsTest {
     companion object {
         /** Versions copiées depuis le serveur ; à mettre à jour avec tools/sync_test_vectors.sh. */
         val EXPECTED_VERSIONS = mapOf(
-            "money.json" to 1, "periods.json" to 1, "sharing.json" to 1,
+            "money.json" to 1, "periods.json" to 2, "sharing.json" to 1,
             "budget.json" to 1, "balance.json" to 2, "goals.json" to 1, "normalize.json" to 1,
-            "recurring.json" to 1,
+            "recurring.json" to 1, "account_balance.json" to 1,
         )
 
         fun load(name: String): JsonObject {
@@ -102,6 +104,14 @@ class DomainVectorsTest {
         for (c in v.getValue("div_round").jsonArray.map { it.jsonObject }) {
             assertEquals(c.toString(), c.getValue("result").jsonPrimitive.long,
                 Periods.divRound(c.getValue("numerator").jsonPrimitive.long, c.getValue("denominator").jsonPrimitive.long))
+        }
+        for (c in v.getValue("scale").jsonArray.map { it.jsonObject }) {
+            assertEquals(c.toString(), c.getValue("result").jsonPrimitive.long,
+                Periods.scaleAmount(c.getValue("amount").jsonPrimitive.long, PeriodType.of(c.s("from"))!!, PeriodType.of(c.s("to"))!!))
+        }
+        for (c in v.getValue("spread_targets").jsonArray.map { it.jsonObject }) {
+            assertEquals(c.toString(), c.getValue("to").jsonArray.map { it.jsonPrimitive.content },
+                Periods.spreadTargets(PeriodType.of(c.s("from"))!!).map { it.wire })
         }
     }
 
@@ -256,6 +266,20 @@ class DomainVectorsTest {
             assertEquals(label, c.longOrNull("months_left")?.toInt(), p.monthsLeft)
             assertEquals(label, c.longOrNull("monthly_pace"), p.monthlyPace)
             assertEquals(label, c.getValue("overdue").jsonPrimitive.boolean, p.overdue)
+        }
+    }
+
+    @Test
+    fun accountBalance() {
+        for (c in load("account_balance.json").getValue("cases").jsonArray.map { it.jsonObject }) {
+            val movements = c.getValue("movements").jsonArray.map { it.jsonObject }.map {
+                Movement(it.d("date"), Direction.of(it.s("direction")), it.getValue("amount").jsonPrimitive.long)
+            }
+            assertEquals(
+                c.s("name"),
+                c.longOrNull("expected"),
+                Accounts.balance(c.dOrNull("balance_date"), c.longOrNull("balance_amount"), movements, c.d("today")),
+            )
         }
     }
 }

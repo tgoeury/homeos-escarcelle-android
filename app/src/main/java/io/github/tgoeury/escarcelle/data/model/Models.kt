@@ -68,6 +68,9 @@ data class AccountData(
     @SerialName("owner_id") val ownerId: String? = null,
     @SerialName("iban_hint") val ibanHint: String? = null,
     val archived: Boolean = false,
+    /** Dernier recalage « Ajuster au solde de la banque » : date ISO et solde en centimes signés. */
+    @SerialName("balance_date") val balanceDate: String? = null,
+    @SerialName("balance_amount") val balanceAmount: Long? = null,
 )
 
 @Serializable

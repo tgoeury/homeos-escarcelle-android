@@ -67,6 +67,18 @@ object Periods {
     }
 
     /** Division arrondie au plus proche, demi-unité éloignée de zéro (identique au serveur). */
+    /** Nombre de périodes par an : base des conversions d'une limite (miroir de `PER_YEAR`). */
+    private val perYear = mapOf(PeriodType.WEEK to 52L, PeriodType.MONTH to 12L, PeriodType.QUARTER to 4L, PeriodType.YEAR to 1L)
+
+    /** Montant d'une limite ramené d'une période à une autre, via l'année, arrondi au centime. */
+    fun scaleAmount(amount: Long, source: PeriodType, target: PeriodType): Long =
+        divRound(amount * perYear.getValue(source), perYear.getValue(target))
+
+    /** Périodes remplies par « Appliquer aux autres périodes » : mois, trimestre, année, sauf l'origine. */
+    fun spreadTargets(source: PeriodType): List<PeriodType> =
+        if (source == PeriodType.CUSTOM) emptyList()
+        else listOf(PeriodType.MONTH, PeriodType.QUARTER, PeriodType.YEAR).filter { it != source }
+
     fun divRound(numerator: Long, denominator: Long): Long {
         val sign = if ((numerator < 0) != (denominator < 0)) -1 else 1
         val n = Math.abs(numerator)

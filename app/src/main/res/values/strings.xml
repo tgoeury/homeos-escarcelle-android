@@ -22,7 +22,6 @@
     <string name="app_name" translatable="false">Escarcelle</string>
     <string name="balance_owes_you">%1$s owes you %2$s</string>
     <string name="balance_settle">Settle up</string>
-    <string name="balance_square">You\'re all square</string>
     <string name="balance_you_owe">You owe %1$s %2$s</string>
     <string name="bills_active">Active</string>
     <string name="bills_add">Add a bill</string>
@@ -106,7 +105,6 @@
     <string name="home_planned">%1$s upcoming</string>
     <string name="home_recent">Recent</string>
     <string name="home_set_budgets">Set monthly budgets</string>
-    <string name="home_share_of_spending">%1$d%% of spending</string>
     <string name="home_spent">%1$s spent</string>
     <string name="home_spent_month">Spent together this month</string>
     <string name="home_upcoming_bills">Upcoming bills</string>
@@ -343,4 +341,17 @@
     <string name="update_notif_text">Tap to update the app.</string>
     <string name="update_installed_title">Escarcelle updated to %1$s</string>
     <string name="update_installed_text">Tap to open the app.</string>
+    <string name="home_accounts">Accounts</string>
+    <string name="home_set_balances">Enter your account balances</string>
+    <string name="home_calibrated_on">updated %1$s</string>
+    <string name="account_adjust_balance">Match bank balance</string>
+    <string name="account_balance_hint">Enter the balance shown by your bank on a date. Escarcelle adds the account\'s operations dated after it.</string>
+    <string name="account_balance_gap">Escarcelle had %1$s on %2$s: difference of %3$s</string>
+    <string name="account_balance_current">%1$s · updated %2$s</string>
+    <string name="account_balance_clear">Remove</string>
+    <string name="account_balance_date">Date</string>
+    <string name="field_balance">Balance</string>
+    <string name="limit_spread">Apply to other periods</string>
+    <string name="limit_spread_hint">Also saves the monthly, quarterly and yearly limits, pro rata (×3, ×12…), replacing their amounts.</string>
+    <string name="budgets_total">Total</string>
 </resources>

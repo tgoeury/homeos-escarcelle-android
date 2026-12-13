@@ -43,6 +43,7 @@ import io.github.tgoeury.escarcelle.ui.Navigator
 import io.github.tgoeury.escarcelle.ui.Routes
 import io.github.tgoeury.escarcelle.ui.appViewModel
 import io.github.tgoeury.escarcelle.ui.components.AmountLabel
+import io.github.tgoeury.escarcelle.ui.components.FadingRule
 import io.github.tgoeury.escarcelle.ui.components.IconTile
 import io.github.tgoeury.escarcelle.ui.components.Kicker
 import io.github.tgoeury.escarcelle.ui.components.MoneyFormat
@@ -162,13 +163,31 @@ private fun SpendingView(calc: BudgetCalc, nav: Navigator) {
         )
     }
 
+    // Total : consommé des lignes parentes (il inclut leurs sous-lignes) ; limite de chaque ligne
+    // parente, ou à défaut somme des limites de ses sous-lignes (comme le dashboard).
+    var totalConsumed = 0L
+    var totalLimit = 0L
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         lookups.topLevel().forEach { line ->
-            LineRow(line, lineStatuses[line.id], calc.consumption(window, line.id, person), money) { nav.go(Routes.line(line.id)) }
+            val st = lineStatuses[line.id]
+            val consumedLine = calc.consumption(window, line.id, person)
+            LineRow(line, st, consumedLine, money) { nav.go(Routes.line(line.id)) }
+            totalConsumed += st?.consumed ?: consumedLine
+            var childLimits = 0L
             lookups.children(line.id).forEach { child ->
-                val st = calc.limitsOf(child.id, person).firstOrNull { it.period == period }?.let { calc.status(it, day) }
+                val cst = calc.limitsOf(child.id, person).firstOrNull { it.period == period }?.let { calc.status(it, day) }
                 val c = calc.consumption(window, child.id, person)
-                Row(Modifier.padding(start = 24.dp)) { LineRow(child, st, c, money, small = true) { nav.go(Routes.line(child.id)) } }
+                childLimits += cst?.amount ?: 0L
+                Row(Modifier.padding(start = 24.dp)) { LineRow(child, cst, c, money, small = true) { nav.go(Routes.line(child.id)) } }
+            }
+            totalLimit += st?.amount ?: childLimits
+        }
+        FadingRule(Modifier.padding(top = 6.dp))
+        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp, horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(stringResource(R.string.budgets_total), fontSize = 14.sp, fontWeight = FontWeight.Medium, color = p.text)
+            Row {
+                AmountLabel(money.format(totalConsumed, false), weight = FontWeight.Medium)
+                if (totalLimit > 0) Muted(" / " + money.format(totalLimit, false), size = 14)
             }
         }
     }

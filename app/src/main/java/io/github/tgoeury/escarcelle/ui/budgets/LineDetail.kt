@@ -79,6 +79,14 @@ class LineDetailViewModel(private val c: AppContainer) : ViewModel() {
         c.repository.save(Entity.BUDGET_LIMIT, data, BudgetLimitData.serializer(), id)
     }
 
+    /** Enregistre la limite puis remplit les autres périodes au prorata (mêmes ligne et portée). */
+    fun saveLimitAndSpread(data: BudgetLimitData, id: String?) = viewModelScope.launch {
+        c.repository.save(Entity.BUDGET_LIMIT, data, BudgetLimitData.serializer(), id)
+        for ((otherId, other) in spreadLimits(data, ui.value.limits)) {
+            c.repository.save(Entity.BUDGET_LIMIT, other, BudgetLimitData.serializer(), otherId)
+        }
+    }
+
     fun deleteLimit(id: String) = viewModelScope.launch { c.repository.delete(Entity.BUDGET_LIMIT, id) }
 }
 
@@ -184,7 +192,8 @@ fun LineDetailScreen(nav: Navigator, lineId: String) {
     editing?.let { (id, data) ->
         LimitDialog(data, lookups.activePersons.map { it.id to it.data.name }, onDismiss = { editing = null },
             onDelete = id?.let { { vm.deleteLimit(it); editing = null } },
-            onSave = { vm.saveLimit(it, id); editing = null })
+            onSave = { vm.saveLimit(it, id); editing = null },
+            onSpread = { vm.saveLimitAndSpread(it, id); editing = null })
     }
 }
 
@@ -206,6 +215,7 @@ private fun LimitDialog(
     onDismiss: () -> Unit,
     onDelete: (() -> Unit)?,
     onSave: (BudgetLimitData) -> Unit,
+    onSpread: (BudgetLimitData) -> Unit,
 ) {
     var period by remember { mutableStateOf(initial.period) }
     var amount by remember { mutableStateOf(if (initial.amount > 0) Money.format(initial.amount, "fr", showCents = initial.amount % 100 != 0L).replace(Regex("[^0-9,]"), "") else "") }
@@ -214,6 +224,8 @@ private fun LimitDialog(
     var ends by remember { mutableStateOf(initial.endsOn ?: LocalDate.now().plusMonths(1).toString()) }
     val cents = Money.parseOrNull(amount)
     val datesOk = period != "custom" || runCatching { !LocalDate.parse(ends).isBefore(LocalDate.parse(starts)) }.getOrDefault(false)
+    fun result() = initial.copy(period = period, amount = cents ?: 0, personId = person,
+        startsOn = if (period == "custom") starts else null, endsOn = if (period == "custom") ends else null)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.limit_dialog_title)) },
@@ -235,12 +247,15 @@ private fun LimitDialog(
                     Muted(stringResource(R.string.limit_scope), size = 12)
                     Segmented(listOf<Pair<String?, String>>(null to stringResource(R.string.scope_household)) + persons, person, { person = it })
                 }
+                if (period != "custom") {
+                    GhostButton(stringResource(R.string.limit_spread), onClick = { if (cents != null && cents >= 0) onSpread(result()) })
+                    Muted(stringResource(R.string.limit_spread_hint), size = 12)
+                }
             }
         },
         confirmButton = {
             TextButton(enabled = cents != null && cents >= 0 && datesOk, onClick = {
-                onSave(initial.copy(period = period, amount = cents ?: 0, personId = person,
-                    startsOn = if (period == "custom") starts else null, endsOn = if (period == "custom") ends else null))
+                onSave(result())
             }) { Text(stringResource(R.string.action_save)) }
         },
         dismissButton = {

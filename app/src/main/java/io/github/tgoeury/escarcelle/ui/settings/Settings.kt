@@ -17,6 +17,20 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SelectableDates
+import androidx.compose.material3.rememberDatePickerState
+import io.github.tgoeury.escarcelle.core.Money
+import io.github.tgoeury.escarcelle.data.model.Item
+import io.github.tgoeury.escarcelle.data.model.OperationData
+import io.github.tgoeury.escarcelle.ui.accountBalanceAt
+import io.github.tgoeury.escarcelle.ui.components.rememberMoney
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
@@ -72,6 +86,8 @@ class SettingsViewModel(private val c: AppContainer) : ViewModel() {
         .stateIn(viewModelScope, SharingStarted.Eagerly, Triple(0, 0, false))
 
     fun savePerson(id: String?, data: PersonData) = viewModelScope.launch { c.repository.save(Entity.PERSON, data, PersonData.serializer(), id) }
+    /** Toutes les opérations : le solde d'un compte part de son dernier recalage. */
+    val operations = c.repository.operations.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     fun saveAccount(id: String?, data: AccountData) = viewModelScope.launch { c.repository.save(Entity.ACCOUNT, data, AccountData.serializer(), id) }
     fun setDefaultAccount(id: String?) = viewModelScope.launch { c.prefs.setDefaultAccount(id) }
     fun setSplit(weights: Map<String, Int>) = viewModelScope.launch {
@@ -104,6 +120,9 @@ fun SettingsScreen(nav: Navigator) {
     val s = lookups.settings
     var editPerson by remember { mutableStateOf<Pair<String?, PersonData>?>(null) }
     var editAccount by remember { mutableStateOf<Pair<String?, AccountData>?>(null) }
+    var adjustAccount by remember { mutableStateOf<Item<AccountData>?>(null) }
+    val operations by vm.operations.collectAsState()
+    val money = rememberMoney(lookups.household.currency)
     var confirmReset by remember { mutableStateOf(false) }
     val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
@@ -142,6 +161,11 @@ fun SettingsScreen(nav: Navigator) {
                     Column(Modifier.weight(1f)) {
                         Text(account.data.name, color = if (account.data.archived) p.muted else p.text)
                         Muted(account.data.ownerId?.let { lookups.personName(it) } ?: stringResource(R.string.account_joint), size = 12)
+                        val balance = accountBalanceAt(account, operations, LocalDate.now())
+                        if (balance != null) {
+                            Muted(stringResource(R.string.account_balance_current, money.format(balance),
+                                LocalDate.parse(account.data.balanceDate).format(dayMonth)), size = 12)
+                        }
                     }
                     PhIcon(R.drawable.ph_star, tint = if (s.defaultAccountId == account.id) p.accent else p.track, size = 18.dp,
                         modifier = Modifier.clickable { vm.setDefaultAccount(if (s.defaultAccountId == account.id) null else account.id) })
@@ -212,7 +236,10 @@ fun SettingsScreen(nav: Navigator) {
             extra = if (id != null && id != lookups.me) ({ ToggleRow(stringResource(R.string.settings_person_active), null, data.active) { a -> editPerson = id to data.copy(active = a) } }) else null,
         ) { name -> vm.savePerson(id, data.copy(name = name)); editPerson = null }
     }
-    editAccount?.let { (id, data) -> AccountDialog(id, data, lookups, vm) { editAccount = null } }
+    editAccount?.let { (id, data) ->
+        AccountDialog(id, data, lookups, vm, onAdjust = { adjustAccount = lookups.accounts.firstOrNull { it.id == id } }) { editAccount = null }
+    }
+    adjustAccount?.let { account -> BalanceDialog(account, operations, lookups.household.currency, vm) { adjustAccount = null } }
     if (confirmReset) {
         AlertDialog(
             onDismissRequest = { confirmReset = false },
@@ -249,7 +276,9 @@ private fun SplitSection(lookups: Lookups, vm: SettingsViewModel) {
 }
 
 @Composable
-private fun AccountDialog(id: String?, data: AccountData, lookups: Lookups, vm: SettingsViewModel, onDismiss: () -> Unit) {
+private fun AccountDialog(
+    id: String?, data: AccountData, lookups: Lookups, vm: SettingsViewModel, onAdjust: () -> Unit, onDismiss: () -> Unit,
+) {
     var name by remember { mutableStateOf(data.name) }
     var bank by remember { mutableStateOf(data.bank.orEmpty()) }
     var owner by remember { mutableStateOf(data.ownerId) }
@@ -271,6 +300,12 @@ private fun AccountDialog(id: String?, data: AccountData, lookups: Lookups, vm: 
                         lookups.activePersons.map { it.id to it.data.name }, owner, { owner = it })
                 }
                 if (id != null) ToggleRow(stringResource(R.string.field_archived), null, archived) { archived = it }
+                if (id != null) {
+                    GhostButton(stringResource(R.string.account_adjust_balance), onClick = {
+                        onDismiss()
+                        onAdjust()
+                    })
+                }
             }
         },
         confirmButton = {
@@ -281,6 +316,76 @@ private fun AccountDialog(id: String?, data: AccountData, lookups: Lookups, vm: 
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
+}
+
+private val dayMonth: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM")
+
+/**
+ * « Ajuster au solde de la banque » : date (pas dans le futur) et solde donné par la banque.
+ * Affiche l'écart avec le solde calculé à cette date ; « Retirer » efface le recalage.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BalanceDialog(
+    account: Item<AccountData>, operations: List<Item<OperationData>>, currency: String, vm: SettingsViewModel, onDismiss: () -> Unit,
+) {
+    val money = rememberMoney(currency)
+    val today = LocalDate.now()
+    var day by remember { mutableStateOf(today) }
+    var text by remember { mutableStateOf("") }
+    var pickDate by remember { mutableStateOf(false) }
+    val entered = Money.parseOrNull(text)
+    val computed = accountBalanceAt(account, operations, day)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.account_adjust_balance)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Muted(stringResource(R.string.account_balance_hint), size = 12)
+                GhostButton(stringResource(R.string.account_balance_date) + " : " + day.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")),
+                    onClick = { pickDate = true })
+                OutlinedTextField(text, { text = it }, singleLine = true, isError = text.isNotBlank() && entered == null,
+                    label = { Text(stringResource(R.string.field_balance)) })
+                if (entered != null && computed != null) {
+                    val gap = entered - computed
+                    Muted(stringResource(R.string.account_balance_gap, money.format(computed), day.format(dayMonth),
+                        (if (gap > 0) "+" else "") + money.format(gap)), size = 13)
+                }
+                if (account.data.balanceDate != null) {
+                    GhostButton(stringResource(R.string.account_balance_clear), onClick = {
+                        vm.saveAccount(account.id, account.data.copy(balanceDate = null, balanceAmount = null))
+                        onDismiss()
+                    })
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = entered != null && !day.isAfter(today), onClick = {
+                vm.saveAccount(account.id, account.data.copy(balanceDate = day.toString(), balanceAmount = entered))
+                onDismiss()
+            }) { Text(stringResource(R.string.action_save)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    )
+    if (pickDate) {
+        val todayMs = today.atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli()
+        val state = rememberDatePickerState(
+            initialSelectedDateMillis = day.atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli(),
+            selectableDates = object : SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis <= todayMs
+            },
+        )
+        DatePickerDialog(
+            onDismissRequest = { pickDate = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    state.selectedDateMillis?.let { ms -> day = Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate() }
+                    pickDate = false
+                }) { Text(stringResource(R.string.action_ok)) }
+            },
+            dismissButton = { TextButton(onClick = { pickDate = false }) { Text(stringResource(R.string.action_cancel)) } },
+        ) { DatePicker(state) }
+    }
 }
 
 @Composable

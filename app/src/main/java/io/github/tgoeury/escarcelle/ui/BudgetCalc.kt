@@ -1,17 +1,20 @@
 package io.github.tgoeury.escarcelle.ui
 
+import io.github.tgoeury.escarcelle.core.Accounts
 import io.github.tgoeury.escarcelle.core.Balance
 import io.github.tgoeury.escarcelle.core.Budget
+import io.github.tgoeury.escarcelle.core.Direction
 import io.github.tgoeury.escarcelle.core.Kind
 import io.github.tgoeury.escarcelle.core.Limit
+import io.github.tgoeury.escarcelle.core.Movement
 import io.github.tgoeury.escarcelle.core.LimitStatus
 import io.github.tgoeury.escarcelle.core.Operation
 import io.github.tgoeury.escarcelle.core.PeriodType
 import io.github.tgoeury.escarcelle.core.Periods
 import io.github.tgoeury.escarcelle.core.Planned
 import io.github.tgoeury.escarcelle.core.Settlement
-import io.github.tgoeury.escarcelle.core.Sharing
 import io.github.tgoeury.escarcelle.core.Window
+import io.github.tgoeury.escarcelle.data.model.AccountData
 import io.github.tgoeury.escarcelle.data.model.BudgetLimitData
 import io.github.tgoeury.escarcelle.data.model.Item
 import io.github.tgoeury.escarcelle.data.model.OperationData
@@ -27,6 +30,30 @@ data class Envelope(val spent: Long, val planned: Long, val limit: Long) {
     /** Reste à dépenser une fois payées les échéances à venir. */
     val remaining: Long get() = (limit - spent - planned).coerceAtLeast(0)
 }
+
+/** Solde d'un compte recalé, pour la carte « Comptes » de l'accueil. */
+data class AccountBalance(val id: String, val name: String, val balance: Long, val balanceDate: LocalDate)
+
+/**
+ * Solde du compte au jour [day] depuis son dernier recalage (miroir de `calc.balance_at`) ;
+ * null s'il n'est pas recalé ou si le recalage est postérieur à [day].
+ */
+fun accountBalanceAt(account: Item<AccountData>, operations: List<Item<OperationData>>, day: LocalDate): Long? {
+    val since = account.data.balanceDate?.let(LocalDate::parse) ?: return null
+    if (since > day) return null
+    val movements = operations.filter { it.data.accountId == account.id }.mapNotNull { op ->
+        val date = runCatching { LocalDate.parse(op.data.date) }.getOrNull() ?: return@mapNotNull null
+        Movement(date, Direction.of(op.data.direction), op.data.amount)
+    }
+    return Accounts.balance(since, account.data.balanceAmount, movements, day)
+}
+
+/** Comptes non archivés et recalés, dans l'ordre de [accounts], avec leur solde du jour. */
+fun accountBalances(accounts: List<Item<AccountData>>, operations: List<Item<OperationData>>, today: LocalDate): List<AccountBalance> =
+    accounts.filter { !it.data.archived }.mapNotNull { acc ->
+        val balance = accountBalanceAt(acc, operations, today) ?: return@mapNotNull null
+        AccountBalance(acc.id, acc.data.name, balance, LocalDate.parse(acc.data.balanceDate))
+    }
 
 /** Calculs partagés par les écrans, sur les données locales (identiques au serveur, ADR-012). */
 class BudgetCalc(
@@ -84,15 +111,10 @@ class BudgetCalc(
         return Envelope(consumption(month), planned(month), statuses.sumOf { it.amount })
     }
 
-    fun shareOf(personId: String, window: Window): Long = ops.filter { it.shared && window.contains(it.day) && it.weights.isNotEmpty() }
-        .sumOf { op ->
-            val sign = when (op.kind) {
-                Kind.EXPENSE -> 1
-                Kind.REFUND -> -1
-                else -> 0
-            }
-            sign * (Sharing.splitCents(op.amount, op.weights)[personId] ?: 0)
-        }
+    fun accountBalances(): List<AccountBalance> = accountBalances(lookups.accounts, operationItems, today)
+
+    fun balanceAt(accountId: String, day: LocalDate): Long? =
+        lookups.accounts.firstOrNull { it.id == accountId }?.let { accountBalanceAt(it, operationItems, day) }
 
     fun balances(settlements: List<Item<SettlementData>>): Map<String, Long> = Balance.balances(
         ops,
